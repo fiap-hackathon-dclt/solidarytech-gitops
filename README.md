@@ -55,6 +55,10 @@ merge na main de solidarytech-microservices
   → nova versão no cluster
 ```
 
+O CD é o job `cd` do workflow de cada serviço, que grava aqui com uma deploy key: um commit `chore: promote <serviço> to <sha>`, com o link do commit de origem e da execução no corpo ([ADR 0035](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0035-cd-automatico-com-deploy-key-no-ssm.md)). Medido no primeiro deploy, em 03/12: do commit aqui ao sync, de 2 a 5 minutos, pelo intervalo de consulta do Argo CD.
+
+Voltar uma versão é um PR revertendo o commit `chore: promote`. A imagem anterior continua no ECR enquanto estiver entre as 30 mais recentes do repositório.
+
 ## Validação e proteção da `main`
 
 O workflow [`validate.yml`](.github/workflows/validate.yml) roda em todo PR e em todo push na `main`:
@@ -90,4 +94,4 @@ Requests e limits não são chutados: partem de um valor inicial conservador, s�
 
 ## Estado
 
-Os quatro serviços, com os PRs validados. A primeira tag de cada um foi gravada à mão; o CD automático entra com o job `cd` dos workflows do `solidarytech-microservices`.
+Os quatro serviços, com os PRs validados e o CD automático. A primeira tag de cada um foi gravada à mão ([ADR 0034](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0034-gitops-servicos-no-cluster.md)); desde o commit `dd819a1` dos microsserviços, quem grava é o CD.
