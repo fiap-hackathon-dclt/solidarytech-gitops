@@ -3,7 +3,7 @@ replicaCount: 2
 
 image:
   repository: 762103020993.dkr.ecr.us-east-1.amazonaws.com/solidarytech/donation-service
-  tag: 2eb564643f2339c34c1f45ee59961f4fa6fead3d
+  tag: dd819a13fbf112f282270addfd3f650c93eb855c
 
 service:
   port: 8082
