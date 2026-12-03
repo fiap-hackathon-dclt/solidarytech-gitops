@@ -1,0 +1,61 @@
+name: Validate
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+env:
+  HELM_VERSION: v4.3.2
+  KUBECONFORM_VERSION: v0.8.0
+  KUBERNETES_VERSION: 1.37.0
+  # Schemas fixados por commit: o mesmo PR valida igual hoje e daqui a um mês.
+  K8S_SCHEMAS: "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/e62c03bd5a52fd34ff6ac28d083e2a300e0ae7c1/{{.NormalizedKubernetesVersion}}-standalone{{.StrictSuffix}}/{{.ResourceKind}}{{.KindSuffix}}.json"
+  CRD_SCHEMAS: "https://raw.githubusercontent.com/datreeio/CRDs-catalog/a156431e79b70bc42c4a280a90abc1d5f1045e69/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json"
+
+jobs:
+  validate:
+    name: Validate manifests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Helm
+        uses: azure/setup-helm@v5.1.0
+        with:
+          version: ${{ env.HELM_VERSION }}
+          checksum-policy: required
+
+      - name: Install kubeconform
+        run: |
+          curl -sSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
+            | tar -xz -C /usr/local/bin kubeconform
+          kubeconform -v
+
+      # Cada serviço renderizado com o próprio values; o modo estrito pega campo com erro de digitação.
+      - name: Lint and validate each service
+        run: |
+          set -euo pipefail
+          for values in apps/*/values-prod.yaml; do
+            svc=$(basename "$(dirname "$values")")
+            echo "::group::$svc"
+            helm lint charts/base -f "$values" --quiet
+            helm template "$svc" charts/base -f "$values" \
+              | kubeconform -strict -summary -kubernetes-version "$KUBERNETES_VERSION" \
+                  -schema-location "$K8S_SCHEMAS" -schema-location "$CRD_SCHEMAS" -
+            echo "::endgroup::"
+          done
+
+      - name: Validate Applications
+        run: |
+          kubeconform -strict -summary -kubernetes-version "$KUBERNETES_VERSION" \
+            -schema-location "$K8S_SCHEMAS" -schema-location "$CRD_SCHEMAS" applications/

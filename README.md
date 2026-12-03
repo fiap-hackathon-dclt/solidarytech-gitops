@@ -55,10 +55,39 @@ merge na main de solidarytech-microservices
   → nova versão no cluster
 ```
 
+## Validação e proteção da `main`
+
+O workflow [`validate.yml`](.github/workflows/validate.yml) roda em todo PR e em todo push na `main`:
+
+| Passo | O que pega |
+|---|---|
+| `helm lint` e `helm template` de cada serviço, com o próprio values | Values sem campo obrigatório, como a `tag`, e erro no template |
+| kubeconform estrito, com os schemas do Kubernetes 1.37 e dos CRDs | Campo com erro de digitação, tipo errado e objeto sem schema conhecido |
+| kubeconform nas `applications/` | O mesmo, nas Applications do Argo CD |
+
+Os schemas vêm fixados por commit: um PR valida igual hoje e daqui a um mês. Um tipo de objeto sem schema reprova, então um CRD novo, como os do KEDA ou do Datadog, precisa ter schema no catálogo.
+
+Testado com erros injetados, e os quatro reprovaram: values sem `tag`, `refreshIntervall` no `ExternalSecret`, `replicaCount: "dois"` e `selfHeall` numa Application.
+
+A `main` tem dois rulesets ([ADR 0036](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0036-dois-rulesets-na-main-do-gitops.md)):
+
+| Ruleset | Regras | Exceção |
+|---|---|---|
+| `main-por-pr` | PR obrigatório e o check `Validate manifests` verde, sem exigir a branch atualizada | A deploy key do CD, que grava a tag direto |
+| `historico-protegido` | Sem apagar a `main` e sem force push | Nenhuma |
+
+Os commits do CD entram sem PR: a validação deles roda depois, no push, como sinal.
+
+**Renomear o job `Validate manifests` trava o merge de todos os PRs.** Os rulesets foram criados por `gh api`, com o login de um admin. Para conferir:
+
+```bash
+gh api repos/fiap-hackathon-dclt/solidarytech-gitops/rulesets
+```
+
 ## Rightsizing
 
 Requests e limits não são chutados: partem de um valor inicial conservador, são medidos sob carga e ajustados aqui, por commit. O enunciado exige que o ajuste chegue ao cluster pelo fluxo GitOps, então o antes e o depois ficam no histórico deste repositório.
 
 ## Estado
 
-Os quatro serviços. A primeira tag de cada um foi gravada à mão; o CD automático é a próxima etapa.
+Os quatro serviços, com os PRs validados. A primeira tag de cada um foi gravada à mão; o CD automático entra com o job `cd` dos workflows do `solidarytech-microservices`.
