@@ -1,0 +1,42 @@
+image:
+  repository: 762103020993.dkr.ecr.us-east-1.amazonaws.com/solidarytech/ngo-service
+  tag: 2c0ddb597a91eee41873aa0799ff04af404c67bf
+
+service:
+  port: 8081
+  targetPort: 8081
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 96Mi
+  limits:
+    cpu: 250m
+    memory: 256Mi
+
+externalSecret:
+  enabled: true
+  name: ngo-service-db
+  data:
+    - secretKey: DATABASE_URL
+      remoteRef:
+        key: solidarytech/rds/ngo
+        property: DATABASE_URL
+
+# Fonte: ngo-service/db/init.sql. O seed ganhou ON CONFLICT porque o Job roda a cada sync.
+migration:
+  enabled: true
+  sql: |
+    CREATE TABLE IF NOT EXISTS ngos (
+        id SERIAL PRIMARY KEY,
+        name VARCHAR(150) NOT NULL,
+        email VARCHAR(100) UNIQUE NOT NULL,
+        cause VARCHAR(100) NOT NULL,
+        city VARCHAR(100) NOT NULL,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    );
+
+    INSERT INTO ngos (name, email, cause, city) VALUES
+    ('Anjos de Patas', 'contato@anjosdepatas.org', 'Proteção Animal', 'Osasco'),
+    ('Educa Mais', 'info@educamais.org', 'Educação', 'São Paulo')
+    ON CONFLICT (email) DO NOTHING;

@@ -1,0 +1,49 @@
+# Caminho crítico: duas réplicas.
+replicaCount: 2
+
+image:
+  repository: 762103020993.dkr.ecr.us-east-1.amazonaws.com/solidarytech/donation-service
+  tag: 2eb564643f2339c34c1f45ee59961f4fa6fead3d
+
+service:
+  port: 8082
+  targetPort: 8082
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 32Mi
+  limits:
+    cpu: 250m
+    memory: 128Mi
+
+configMapData:
+  PORT: "8082"
+  AWS_REGION: us-east-1
+  AWS_SQS_URL: https://sqs.us-east-1.amazonaws.com/762103020993/solidarytech-donations
+
+externalSecret:
+  enabled: true
+  name: donation-service-db
+  data:
+    - secretKey: DATABASE_URL
+      remoteRef:
+        key: solidarytech/rds/donation
+        property: DATABASE_URL
+
+serviceAccount:
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::762103020993:role/role-eks-solidarytech-donation-service
+
+# Fonte: donation-service/db/init.sql.
+migration:
+  enabled: true
+  sql: |
+    CREATE TABLE IF NOT EXISTS donations (
+        id SERIAL PRIMARY KEY,
+        ngo_id INT NOT NULL,
+        amount NUMERIC(10, 2) NOT NULL,
+        donor_name VARCHAR(100) NOT NULL,
+        status VARCHAR(20) NOT NULL,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    );
