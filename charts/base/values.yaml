@@ -1,0 +1,61 @@
+namespace: solidarytech
+replicaCount: 1
+
+image:
+  repository: ""
+  tag: ""
+  pullPolicy: IfNotPresent
+
+service:
+  port: 8080
+  targetPort: 8080
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 250m
+    memory: 256Mi
+
+readinessProbe:
+  enabled: true
+  path: /health
+  initialDelaySeconds: 10
+  periodSeconds: 10
+
+livenessProbe:
+  enabled: true
+  path: /health
+  initialDelaySeconds: 20
+  periodSeconds: 20
+
+# Configuração que não é segredo; vira variável de ambiente.
+configMapData: {}
+
+externalSecret:
+  enabled: false
+  name: ""
+  refreshInterval: 1h
+  secretStoreRef:
+    name: aws-secrets-manager
+    kind: ClusterSecretStore
+  data: []
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+migration:
+  enabled: false
+  image: postgres:18.7-alpine3.24@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+  databaseUrlKey: DATABASE_URL
+  backoffLimit: 3
+  sql: ""
+
+podAnnotations: {}
+podLabels: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

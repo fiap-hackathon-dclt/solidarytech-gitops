@@ -1,0 +1,11 @@
+{{- if .Values.configMapData }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-config
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "solidarytech-base.labels" . | nindent 4 }}
+data:
+  {{- toYaml .Values.configMapData | nindent 2 }}
+{{- end }}

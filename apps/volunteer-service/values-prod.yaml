@@ -1,0 +1,23 @@
+image:
+  repository: 762103020993.dkr.ecr.us-east-1.amazonaws.com/solidarytech/volunteer-service
+  tag: 2c0ddb597a91eee41873aa0799ff04af404c67bf
+
+service:
+  port: 8083
+  targetPort: 8083
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 96Mi
+  limits:
+    cpu: 250m
+    memory: 256Mi
+
+configMapData:
+  AWS_REGION: us-east-1
+  AWS_DYNAMODB_TABLE: SolidaryTechVolunteers
+
+serviceAccount:
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::762103020993:role/role-eks-solidarytech-volunteer-service

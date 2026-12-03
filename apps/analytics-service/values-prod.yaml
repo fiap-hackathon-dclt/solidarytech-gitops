@@ -1,0 +1,26 @@
+image:
+  repository: 762103020993.dkr.ecr.us-east-1.amazonaws.com/solidarytech/analytics-service
+  tag: 2eb564643f2339c34c1f45ee59961f4fa6fead3d
+
+service:
+  port: 8084
+  targetPort: 8084
+
+resources:
+  requests:
+    cpu: 25m
+    memory: 32Mi
+  limits:
+    cpu: 200m
+    memory: 128Mi
+
+configMapData:
+  PORT: "8084"
+  AWS_REGION: us-east-1
+  AWS_SQS_URL: https://sqs.us-east-1.amazonaws.com/762103020993/solidarytech-donations
+  AWS_DYNAMODB_TABLE: SolidaryTechAnalytics
+  NGO_SERVICE_URL: http://ngo-service:8081
+
+serviceAccount:
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::762103020993:role/role-eks-solidarytech-analytics-service
