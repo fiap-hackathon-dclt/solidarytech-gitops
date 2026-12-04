@@ -7,12 +7,13 @@ data:
   # Nomes de componentes da linha atual do Collector: k8s_attributes, otlp_http.
   relay: |
     receivers:
+      # 0.0.0.0, e não o IP do pod: o port-forward chega pelo localhost do pod (desafio 0025).
       otlp:
         protocols:
           grpc:
-            endpoint: ${env:MY_POD_IP}:4317
+            endpoint: 0.0.0.0:4317
           http:
-            endpoint: ${env:MY_POD_IP}:4318
+            endpoint: 0.0.0.0:4318
 
     processors:
       memory_limiter:
