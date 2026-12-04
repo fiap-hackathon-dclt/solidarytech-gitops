@@ -7,9 +7,10 @@ Estado desejado do cluster da **SolidaryTech**. O Argo CD observa este repositó
 ## Estrutura
 
 ```
-applications/   uma Application do Argo CD por serviço; a root application (stage addons) sincroniza esta pasta
+applications/   uma Application do Argo CD por serviço ou peça de plataforma; a root application (stage addons) sincroniza esta pasta
 apps/<serviço>/values-prod.yaml   imagem, porta, requests e limits, configuração, segredo e tabelas de cada serviço
 charts/base/    um chart só, instalado uma vez por serviço
+platform/       charts de terceiros, cada um dentro de um chart "embrulho" com o values versionado
 ```
 
 É o desenho do ToggleMaster. O CD (`reusable-workflows/cd.yml`) grava a tag nova em `apps/<serviço>/values-prod.yaml`.
@@ -37,11 +38,38 @@ curl -X POST localhost:8082/donations -H 'Content-Type: application/json' \
   -d '{"ngo_id": 1, "amount": 50, "donor_name": "Teste"}'
 ```
 
+## Observabilidade
+
+```
+serviço ──OTLP──▶ otel-collector ─┬─ métricas ─▶ :8889 ◀── Prometheus (ServiceMonitor) ─▶ Grafana
+                                  ├─ logs ─────▶ Loki ◀───────────────────────────────── Grafana
+                                  └─ traces, métricas e logs ─▶ Datadog, quando datadog.enabled: true
+```
+
+Os serviços conhecem um endereço só, `otel-collector.observability.svc.cluster.local` (4317 gRPC, 4318 HTTP), e todo o roteamento fica no Collector ([ADR 0038](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0038-observabilidade-collector-no-meio-pilha-no-gitops.md)).
+
+| Peça | Chart | O que faz | Onda |
+|---|---|---|---|
+| `platform/reloader` | `stakater/reloader` 2.2.21 | Reinicia o Collector quando a configuração ou a conta do Datadog mudam. Só age em quem tem a anotação `reloader.stakater.com/auto` | -3 |
+| `platform/observability/kube-prometheus-stack` | 94.4.2 | Prometheus, Grafana e as métricas de nó, container e objetos do cluster. Traz os CRDs de `ServiceMonitor` | -3 |
+| `platform/observability/loki` | 7.7.0 (Loki 3.6.20) | Logs, recebidos do Collector por OTLP. Monolítico | -2 |
+| `platform/observability/otel-collector` | 0.184.1 (Collector 0.166.0) | O ponto único da telemetria. A configuração é montada no template do chart embrulho | -1 |
+
+- **Sem disco:** o Prometheus guarda 24 h (ou 3 GB) e o Loki 24 h, em `emptyDir`. O cluster não tem EBS CSI e é destruído toda noite
+- **Datadog:** `datadog.enabled` no `values.yaml` do Collector liga, junto, o `ExternalSecret` da conta, o exporter e o connector do Datadog nos pipelines e as variáveis do pod ([ADRs 0044](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0044-conta-do-datadog-trocavel.md) e [0045](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0045-collector-envia-pelo-exporter-do-datadog.md)). A key e o site vêm do Secrets Manager, gravados pelo `IaC — Observability`
+- **A configuração do Collector usa os nomes atuais dos componentes** (`k8s_attributes`, `otlp_http`); foi validada com o binário do Collector 0.166.0, com o Datadog desligado e ligado
+- **Grafana:** usuário `admin` e a senha do secret `GRAFANA_ADMIN_PASSWORD`, trazida do Secrets Manager por um `ExternalSecret`. A senha gerada pelo chart mudaria a cada sync do Argo CD
+- **Versões fixadas** pelo `Chart.lock` de cada embrulho; os `.tgz` baixados ficam fora do git
+
+```bash
+kubectl port-forward -n observability svc/kube-prometheus-stack-grafana 3000:80          # Grafana
+kubectl port-forward -n observability svc/kube-prometheus-stack-prometheus 9090:9090     # Prometheus
+```
+
 ## O que ainda vai morar aqui
 
 | Peça | Conteúdo |
 |---|---|
-| **Observabilidade** | Collector OpenTelemetry e a integração com o Datadog |
 | **Dashboards** | O dashboard SRE, com SLIs, SLOs e consumo do error budget do `donation-service` |
 | **DefectDojo** | O destino dos achados dos scanners, com o importador do KEDA |
 

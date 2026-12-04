@@ -1,0 +1,94 @@
+loki:
+  # Nome previsível: loki.observability.svc.cluster.local
+  fullnameOverride: loki
+  deploymentMode: SingleBinary
+
+  loki:
+    auth_enabled: false
+    commonConfig:
+      replication_factor: 1
+    storage:
+      type: filesystem
+    schemaConfig:
+      configs:
+        - from: "2024-04-01"
+          store: tsdb
+          object_store: filesystem
+          schema: v13
+          index:
+            prefix: loki_index_
+            period: 24h
+    limits_config:
+      # Exigido pela ingestão nativa por OTLP (/otlp).
+      allow_structured_metadata: true
+      volume_enabled: true
+      retention_period: 24h
+    compactor:
+      retention_enabled: true
+      delete_request_store: filesystem
+
+  singleBinary:
+    replicas: 1
+    # Sem EBS CSI: o /var/loki entra como emptyDir explícito (ADR 0038).
+    persistence:
+      enabled: false
+    extraVolumes:
+      - name: storage
+        emptyDir:
+          sizeLimit: 2Gi
+    extraVolumeMounts:
+      - name: storage
+        mountPath: /var/loki
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        memory: 512Mi
+
+  # O modo distribuído vem ligado por padrão; em SingleBinary, as réplicas precisam ser zero.
+  write:
+    replicas: 0
+  read:
+    replicas: 0
+  backend:
+    replicas: 0
+  ingester:
+    replicas: 0
+  querier:
+    replicas: 0
+  queryFrontend:
+    replicas: 0
+  queryScheduler:
+    replicas: 0
+  distributor:
+    replicas: 0
+  compactor:
+    replicas: 0
+  indexGateway:
+    replicas: 0
+  bloomCompactor:
+    replicas: 0
+  bloomGateway:
+    replicas: 0
+
+  # O Collector e o Grafana falam direto com o Loki; o cache em Memcached reservaria 9 GB.
+  gateway:
+    enabled: false
+  chunksCache:
+    enabled: false
+  resultsCache:
+    enabled: false
+  sidecar:
+    rules:
+      enabled: false
+  lokiCanary:
+    enabled: false
+  test:
+    enabled: false
+
+  monitoring:
+    serviceMonitor:
+      enabled: true
+      metricsInstance:
+        enabled: false
