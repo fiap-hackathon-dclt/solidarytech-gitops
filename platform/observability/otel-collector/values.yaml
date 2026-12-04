@@ -1,6 +1,6 @@
 # Liga o envio ao Datadog: o ExternalSecret da conta, o exporter e o connector (ADR 0044).
 datadog:
-  enabled: false
+  enabled: true
 
 opentelemetry-collector:
   # Nome previsível: otel-collector.observability.svc.cluster.local
