@@ -25,12 +25,13 @@ kube-prometheus-stack:
         access: proxy
         url: http://loki.observability.svc.cluster.local:3100
         isDefault: false
+    # 256Mi matava o Grafana 13 na inicialização (desafio 0024); o mínimo da documentação é 512 MB.
     resources:
       requests:
         cpu: 50m
-        memory: 128Mi
+        memory: 512Mi
       limits:
-        memory: 256Mi
+        memory: 750Mi
 
   alertmanager:
     enabled: false
