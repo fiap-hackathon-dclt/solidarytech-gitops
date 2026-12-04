@@ -1,0 +1,2 @@
+# Dependências dos charts embrulho: baixadas pelo helm dependency build, fixadas pelo Chart.lock.
+platform/**/charts/

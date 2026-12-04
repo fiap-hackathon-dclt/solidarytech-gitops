@@ -1,0 +1,9 @@
+apiVersion: v2
+name: loki
+description: Loki monolítico e sem disco, para os logs que chegam pelo Collector
+type: application
+version: 0.1.0
+dependencies:
+  - name: loki
+    version: 7.7.0
+    repository: https://grafana.github.io/helm-charts

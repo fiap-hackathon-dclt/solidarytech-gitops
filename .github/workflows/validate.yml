@@ -55,6 +55,31 @@ jobs:
             echo "::endgroup::"
           done
 
+      # Charts embrulho de terceiros; o Collector também com o Datadog ligado (ADR 0044).
+      - name: Lint and validate platform charts
+        run: |
+          set -euo pipefail
+          # Com o Chart.lock versionado, o dependency build exige o repositório cadastrado.
+          grep -rh '^\s*repository:' platform --include=Chart.yaml | awk '{print $2}' | sort -u \
+            | awk '{print "dep" NR, $1}' | while read -r name url; do
+                helm repo add "$name" "$url" >/dev/null
+              done
+          for chart in $(find platform -name Chart.yaml -exec dirname {} \; | sort); do
+            name=$(basename "$chart")
+            echo "::group::$chart"
+            helm dependency build "$chart"
+            helm lint "$chart" --quiet
+            helm template "$name" "$chart" \
+              | kubeconform -strict -summary -kubernetes-version "$KUBERNETES_VERSION" \
+                  -schema-location "$K8S_SCHEMAS" -schema-location "$CRD_SCHEMAS" -
+            if grep -q '^datadog:' "$chart/values.yaml"; then
+              helm template "$name" "$chart" --set datadog.enabled=true \
+                | kubeconform -strict -summary -kubernetes-version "$KUBERNETES_VERSION" \
+                    -schema-location "$K8S_SCHEMAS" -schema-location "$CRD_SCHEMAS" -
+            fi
+            echo "::endgroup::"
+          done
+
       - name: Validate Applications
         run: |
           kubeconform -strict -summary -kubernetes-version "$KUBERNETES_VERSION" \

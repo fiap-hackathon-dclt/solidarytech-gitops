@@ -1,0 +1,88 @@
+{{- $dd := .Values.datadog.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: otel-collector-config
+data:
+  # Nomes de componentes da linha atual do Collector: k8s_attributes, otlp_http.
+  relay: |
+    receivers:
+      otlp:
+        protocols:
+          grpc:
+            endpoint: ${env:MY_POD_IP}:4317
+          http:
+            endpoint: ${env:MY_POD_IP}:4318
+
+    processors:
+      memory_limiter:
+        check_interval: 5s
+        limit_percentage: 80
+        spike_limit_percentage: 25
+      k8s_attributes:
+        passthrough: false
+        pod_association:
+          - sources:
+              - from: resource_attribute
+                name: k8s.pod.ip
+          - sources:
+              - from: connection
+        extract:
+          metadata:
+            - k8s.namespace.name
+            - k8s.pod.name
+            - k8s.deployment.name
+            - k8s.node.name
+      batch: {}
+    {{- if $dd }}
+
+    # Deriva as métricas de APM por serviço a partir dos traces.
+    connectors:
+      datadog/connector: {}
+    {{- end }}
+
+    exporters:
+      debug:
+        verbosity: basic
+      prometheus:
+        endpoint: ${env:MY_POD_IP}:8889
+      otlp_http/loki:
+        endpoint: http://loki.observability.svc.cluster.local:3100/otlp
+      {{- if $dd }}
+      datadog:
+        api:
+          site: ${env:DD_SITE}
+          key: ${env:DD_API_KEY}
+        sending_queue:
+          enabled: true
+        retry_on_failure:
+          enabled: true
+      {{- end }}
+
+    extensions:
+      health_check:
+        endpoint: ${env:MY_POD_IP}:13133
+
+    service:
+      extensions: [health_check]
+      telemetry:
+        metrics:
+          readers:
+            - pull:
+                exporter:
+                  prometheus:
+                    host: ${env:MY_POD_IP}
+                    port: 8888
+      pipelines:
+        traces:
+          receivers: [otlp]
+          processors: [memory_limiter, k8s_attributes, batch]
+          exporters: [debug{{ if $dd }}, datadog/connector, datadog{{ end }}]
+        metrics:
+          receivers: [otlp{{ if $dd }}, datadog/connector{{ end }}]
+          processors: [memory_limiter, k8s_attributes, batch]
+          exporters: [debug, prometheus{{ if $dd }}, datadog{{ end }}]
+        logs:
+          receivers: [otlp]
+          processors: [memory_limiter, k8s_attributes, batch]
+          exporters: [debug, otlp_http/loki{{ if $dd }}, datadog{{ end }}]

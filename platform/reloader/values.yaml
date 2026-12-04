@@ -1,0 +1,14 @@
+reloader:
+  fullnameOverride: reloader
+  reloader:
+    # Só age em quem tem a anotação reloader.stakater.com/auto (ADR 0044).
+    autoReloadAll: false
+    # A padrão (env-vars) muda o Deployment, e o Argo CD vê diferença do Git.
+    reloadStrategy: annotations
+    deployment:
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          memory: 128Mi

@@ -1,0 +1,102 @@
+kube-prometheus-stack:
+  # Nome previsível: kube-prometheus-stack-prometheus.observability.svc.cluster.local
+  fullnameOverride: kube-prometheus-stack
+
+  grafana:
+    enabled: true
+    # Senha fixa: a gerada pelo chart muda a cada sync do Argo CD e reinicia o Grafana sem parar.
+    admin:
+      existingSecret: grafana-admin
+      userKey: admin-user
+      passwordKey: admin-password
+    service:
+      type: ClusterIP
+    ingress:
+      enabled: false
+    sidecar:
+      dashboards:
+        enabled: true
+        label: grafana_dashboard
+        labelValue: "1"
+    additionalDataSources:
+      - name: Loki
+        uid: loki
+        type: loki
+        access: proxy
+        url: http://loki.observability.svc.cluster.local:3100
+        isDefault: false
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        memory: 256Mi
+
+  alertmanager:
+    enabled: false
+
+  # O control plane do EKS é da AWS: esses alvos ficariam DOWN.
+  kubeControllerManager:
+    enabled: false
+  kubeScheduler:
+    enabled: false
+  kubeEtcd:
+    enabled: false
+  kubeProxy:
+    enabled: false
+
+  defaultRules:
+    rules:
+      alertmanager: false
+
+  prometheusOperator:
+    # O certificado dos webhooks é corrigido por um Job de hook, que o Argo CD vê como drift.
+    admissionWebhooks:
+      enabled: false
+    tls:
+      enabled: false
+    resources:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
+
+  prometheus:
+    prometheusSpec:
+      # Sem EBS CSI, um PVC nunca é atendido; o ambiente é destruído toda noite (ADR 0038).
+      storageSpec:
+        emptyDir:
+          sizeLimit: 4Gi
+      retention: 24h
+      # Abaixo do sizeLimit: o Prometheus descarta bloco antigo antes de o kubelet despejar o pod.
+      retentionSize: 3GB
+      # Lê ServiceMonitor e regras de qualquer release, como o do Collector.
+      serviceMonitorSelectorNilUsesHelmValues: false
+      podMonitorSelectorNilUsesHelmValues: false
+      ruleSelectorNilUsesHelmValues: false
+      probeSelectorNilUsesHelmValues: false
+      scrapeConfigSelectorNilUsesHelmValues: false
+      # Sem limite de CPU: a compactação do TSDB é em rajada.
+      resources:
+        requests:
+          cpu: 100m
+          memory: 1Gi
+        limits:
+          memory: 2Gi
+
+  kube-state-metrics:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 128Mi
+
+  prometheus-node-exporter:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 64Mi

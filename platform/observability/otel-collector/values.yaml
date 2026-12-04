@@ -1,0 +1,53 @@
+# Liga o envio ao Datadog: o ExternalSecret da conta, o exporter e o connector (ADR 0044).
+datadog:
+  enabled: true
+
+opentelemetry-collector:
+  # Nome previsível: otel-collector.observability.svc.cluster.local
+  fullnameOverride: otel-collector
+  mode: deployment
+  replicaCount: 1
+
+  # A imagem k8s padrão não traz o exporter nem o connector do Datadog.
+  image:
+    repository: otel/opentelemetry-collector-contrib
+
+  # A configuração vem do template deste chart, onde o Datadog liga e desliga.
+  configMap:
+    create: false
+    existingName: otel-collector-config
+
+  # O Reloader reinicia o pod quando a configuração ou a conta do Datadog mudam.
+  annotations:
+    reloader.stakater.com/auto: "true"
+
+  # Opcional: sem conta, o Secret não existe e o pod sobe sem as variáveis.
+  extraEnvsFrom:
+    - secretRef:
+        name: datadog-account
+        optional: true
+
+  # Só a RBAC do k8s_attributes: o processor está na configuração do template.
+  presets:
+    kubernetesAttributes:
+      enabled: true
+
+  # Métricas das aplicações, lidas pelo Prometheus.
+  ports:
+    prometheus:
+      enabled: true
+      containerPort: 8889
+      servicePort: 8889
+      protocol: TCP
+  serviceMonitor:
+    enabled: true
+    metricsEndpoints:
+      - port: prometheus
+        interval: 30s
+
+  resources:
+    requests:
+      cpu: 150m
+      memory: 384Mi
+    limits:
+      memory: 768Mi
