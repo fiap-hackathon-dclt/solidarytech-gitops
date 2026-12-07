@@ -23,6 +23,8 @@ configMapData:
   AWS_SQS_URL: https://sqs.us-east-1.amazonaws.com/762103020993/solidarytech-donations
   AWS_DYNAMODB_TABLE: SolidaryTechAnalytics
   NGO_SERVICE_URL: http://ngo-service:8081
+  # Causas com série própria na métrica de valor arrecadado; as demais viram "outras" (ADRs 0013 e 0049).
+  CAUSAS_CONHECIDAS: "Proteção Animal,Educação,Fome,desconhecida"
 
 serviceAccount:
   annotations:
