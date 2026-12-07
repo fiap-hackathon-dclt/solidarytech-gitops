@@ -1,6 +1,6 @@
 image:
   repository: 762103020993.dkr.ecr.us-east-1.amazonaws.com/solidarytech/analytics-service
-  tag: dd819a13fbf112f282270addfd3f650c93eb855c
+  tag: dd187f9af88047bdce41445603bcc85d1108525b
 
 service:
   port: 8084
