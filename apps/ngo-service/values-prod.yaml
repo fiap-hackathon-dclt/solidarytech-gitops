@@ -1,6 +1,6 @@
 image:
   repository: 762103020993.dkr.ecr.us-east-1.amazonaws.com/solidarytech/ngo-service
-  tag: dd819a13fbf112f282270addfd3f650c93eb855c
+  tag: 0a7c6cc3b5016ead798ed0a28a132326094d9511
 
 service:
   port: 8081
