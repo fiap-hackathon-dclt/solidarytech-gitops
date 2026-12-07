@@ -22,6 +22,7 @@ platform/       charts de terceiros, cada um dentro de um chart "embrulho" com o
 | `ConfigMap` | Configuração que não é segredo (fila, tabela, região), como variável de ambiente. Mudou, os pods reiniciam |
 | `ExternalSecret` | A `DATABASE_URL`, lida do Secrets Manager pelo `ClusterSecretStore` da `addons` |
 | `Job` de migration | Cria as tabelas antes do `Deployment`. Roda a cada sync, então o SQL tem de ser idempotente |
+| Telemetria (`otel`) | Variáveis `OTEL_*` no container: o nome do serviço (o do release), a versão (a tag da imagem), o ambiente e o endereço do Collector. Desligada por padrão e ligada no values de cada serviço ([ADR 0046](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0046-instrumentacao-dos-servicos.md)) |
 
 Ordem do sync: segredo e configuração (onda 0) → migration (onda 1) → `Deployment` (onda 2).
 

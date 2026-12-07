@@ -54,6 +54,15 @@ migration:
   backoffLimit: 3
   sql: ""
 
+# Telemetria (ADR 0046). O service.name sai do nome do release, e o service.version, da tag da imagem.
+otel:
+  enabled: false
+  namespace: solidarytech
+  environment: prod
+  endpoint: http://otel-collector.observability.svc.cluster.local:4317
+  protocol: grpc
+  extraEnv: []
+
 podAnnotations: {}
 podLabels: {}
 nodeSelector: {}
