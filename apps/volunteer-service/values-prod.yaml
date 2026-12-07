@@ -1,6 +1,6 @@
 image:
   repository: 762103020993.dkr.ecr.us-east-1.amazonaws.com/solidarytech/volunteer-service
-  tag: dd819a13fbf112f282270addfd3f650c93eb855c
+  tag: 488df2ef408f2f50f4ad8c63283f57bfd18f10dc
 
 service:
   port: 8083
