@@ -37,6 +37,25 @@ spec:
           ports:
             - name: http
               containerPort: {{ .Values.service.targetPort }}
+          {{- if .Values.otel.enabled }}
+          env:
+            # Antes das OTEL_*: o $(POD_NAME) só é resolvido se a variável vier antes na lista.
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: OTEL_SERVICE_NAME
+              value: {{ .Release.Name }}
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: "service.namespace={{ .Values.otel.namespace }},service.version={{ .Values.image.tag }},deployment.environment.name={{ .Values.otel.environment }},service.instance.id=$(POD_NAME)"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ .Values.otel.endpoint | quote }}
+            - name: OTEL_EXPORTER_OTLP_PROTOCOL
+              value: {{ .Values.otel.protocol | quote }}
+            {{- with .Values.otel.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- end }}
           {{- if or .Values.configMapData .Values.externalSecret.enabled }}
           envFrom:
             {{- if .Values.configMapData }}

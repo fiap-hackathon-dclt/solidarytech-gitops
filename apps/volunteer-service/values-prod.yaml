@@ -14,6 +14,17 @@ resources:
     cpu: 250m
     memory: 256Mi
 
+otel:
+  enabled: true
+  # Só no Python: log por OTLP, trace_id no log e o /health fora dos traces.
+  extraEnv:
+    - name: OTEL_LOGS_EXPORTER
+      value: otlp
+    - name: OTEL_PYTHON_LOG_CORRELATION
+      value: "true"
+    - name: OTEL_PYTHON_FLASK_EXCLUDED_URLS
+      value: health
+
 configMapData:
   AWS_REGION: us-east-1
   AWS_DYNAMODB_TABLE: SolidaryTechVolunteers
