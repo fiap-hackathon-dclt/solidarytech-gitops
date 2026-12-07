@@ -16,7 +16,7 @@ resources:
 
 otel:
   enabled: true
-  # Só no Python: log por OTLP, trace_id no log e o /health fora dos traces.
+  # Só no Python: log por OTLP, trace_id no log, o /health fora dos traces e as métricas HTTP no padrão estável (ADR 0047).
   extraEnv:
     - name: OTEL_LOGS_EXPORTER
       value: otlp
@@ -24,6 +24,8 @@ otel:
       value: "true"
     - name: OTEL_PYTHON_FLASK_EXCLUDED_URLS
       value: health
+    - name: OTEL_SEMCONV_STABILITY_OPT_IN
+      value: http
 
 externalSecret:
   enabled: true
