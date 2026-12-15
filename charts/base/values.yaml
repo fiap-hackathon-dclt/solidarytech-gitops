@@ -63,6 +63,15 @@ otel:
   protocol: grpc
   extraEnv: []
 
+# Exposição pelo ALB compartilhado (ADRs 0051 e 0053). Desligada por padrão: cada serviço liga no seu values.
+ingress:
+  enabled: false
+  host: api.solidarytech.vitaolabs.com.br
+  groupOrder: 0
+  paths: []
+  # Prefix list dos IPs liberados, criada no foundation; os IPs nunca entram no Git.
+  allowlistPrefixList: pl-0291706d105e28caa
+
 podAnnotations: {}
 podLabels: {}
 nodeSelector: {}

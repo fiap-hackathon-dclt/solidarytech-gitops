@@ -50,3 +50,9 @@ migration:
         status VARCHAR(20) NOT NULL,
         created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
     );
+
+# Em api.solidarytech.vitaolabs.com.br, só para IPs liberados (ADRs 0051 e 0053).
+ingress:
+  enabled: true
+  groupOrder: 10
+  paths: [/donations]

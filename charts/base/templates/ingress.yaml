@@ -1,0 +1,34 @@
+{{- if .Values.ingress.enabled }}
+{{- /* Fixo o que precisa ser igual no grupo: um valor diferente num Ingress trava o ALB inteiro. */}}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ .Release.Name }}
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "solidarytech-base.labels" . | nindent 4 }}
+  annotations:
+    alb.ingress.kubernetes.io/group.name: solidarytech
+    alb.ingress.kubernetes.io/group.order: {{ .Values.ingress.groupOrder | quote }}
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/security-group-prefix-lists: {{ required "ingress.allowlistPrefixList" .Values.ingress.allowlistPrefixList }}
+    alb.ingress.kubernetes.io/healthcheck-path: {{ .Values.readinessProbe.path }}
+spec:
+  ingressClassName: alb
+  rules:
+    - host: {{ .Values.ingress.host }}
+      http:
+        paths:
+          {{- range .Values.ingress.paths }}
+          - path: {{ . }}
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $.Release.Name }}
+                port:
+                  name: http
+          {{- end }}
+{{- end }}
