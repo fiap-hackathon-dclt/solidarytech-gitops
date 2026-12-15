@@ -29,3 +29,9 @@ configMapData:
 serviceAccount:
   annotations:
     eks.amazonaws.com/role-arn: arn:aws:iam::762103020993:role/role-eks-solidarytech-analytics-service
+
+# Em api.solidarytech.vitaolabs.com.br, só para IPs liberados (ADRs 0051 e 0053).
+ingress:
+  enabled: true
+  groupOrder: 30
+  paths: [/totais]

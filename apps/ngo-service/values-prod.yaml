@@ -53,3 +53,9 @@ migration:
     ('Anjos de Patas', 'contato@anjosdepatas.org', 'Proteção Animal', 'Osasco'),
     ('Educa Mais', 'info@educamais.org', 'Educação', 'São Paulo')
     ON CONFLICT (email) DO NOTHING;
+
+# Em api.solidarytech.vitaolabs.com.br, só para IPs liberados (ADRs 0051 e 0053).
+ingress:
+  enabled: true
+  groupOrder: 20
+  paths: [/ngos]
