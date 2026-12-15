@@ -17,7 +17,7 @@ platform/       charts de terceiros, cada um dentro de um chart "embrulho" com o
 
 | Peça do chart | O que faz |
 |---|---|
-| `Deployment` e `Service` | Só `ClusterIP`: nada é exposto na internet. Acesso por `kubectl port-forward` |
+| `Deployment`, `Service` e `Ingress` | O `Service` é `ClusterIP`. Com `ingress.enabled`, o serviço sai pelo ALB compartilhado em `https://api.solidarytech.vitaolabs.com.br`, só para IPs liberados ([ADRs 0051](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0051-exposicao-com-dominio-e-allowlist.md) e [0053](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0053-allowlist-em-prefix-list-liberada-por-script.md)) |
 | `ServiceAccount` | Anotada com a role IRSA do serviço, criada pela `infra` |
 | `ConfigMap` | Configuração que não é segredo (fila, tabela, região), como variável de ambiente. Mudou, os pods reiniciam |
 | `ExternalSecret` | A `DATABASE_URL`, lida do Secrets Manager pelo `ClusterSecretStore` da `addons` |
@@ -26,18 +26,21 @@ platform/       charts de terceiros, cada um dentro de um chart "embrulho" com o
 
 Ordem do sync: segredo e configuração (onda 0) → migration (onda 1) → `Deployment` (onda 2).
 
-| Serviço | Porta | Réplicas | AWS | Banco |
-|---|---|---|---|---|
-| `ngo-service` | 8081 | 1 | — | PostgreSQL `ngo_db` |
-| `donation-service` | 8082 | 2 (caminho crítico) | publica na fila de doações | PostgreSQL `donation_db` |
-| `volunteer-service` | 8083 | 1 | DynamoDB `SolidaryTechVolunteers` | — |
-| `analytics-service` | 8084 | 1 | consome a fila; DynamoDB `SolidaryTechAnalytics` | — |
+| Serviço | Porta | Réplicas | Na API | AWS | Banco |
+|---|---|---|---|---|---|
+| `ngo-service` | 8081 | 1 | `/ngos` | — | PostgreSQL `ngo_db` |
+| `donation-service` | 8082 | 2 (caminho crítico) | `/donations` | publica na fila de doações | PostgreSQL `donation_db` |
+| `volunteer-service` | 8083 | 1 | interno: guarda nome e e-mail | DynamoDB `SolidaryTechVolunteers` | — |
+| `analytics-service` | 8084 | 1 | `/totais` | consome a fila; DynamoDB `SolidaryTechAnalytics` | — |
+
+Antes de chamar a API, libere o seu IP com o `scripts/liberar-ip.sh` do [`solidarytech-iac`](https://github.com/fiap-hackathon-dclt/solidarytech-iac#liberar-o-seu-ip):
 
 ```bash
-kubectl port-forward -n solidarytech svc/donation-service 8082:8082
-curl -X POST localhost:8082/donations -H 'Content-Type: application/json' \
+curl -X POST https://api.solidarytech.vitaolabs.com.br/donations -H 'Content-Type: application/json' \
   -d '{"ngo_id": 1, "amount": 50, "donor_name": "Teste"}'
 ```
+
+O `volunteer-service` só é alcançado por dentro do cluster ou por `kubectl port-forward -n solidarytech svc/volunteer-service 8083:8083`.
 
 ## Observabilidade
 
