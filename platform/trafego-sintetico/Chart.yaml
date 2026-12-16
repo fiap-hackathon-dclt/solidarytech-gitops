@@ -1,0 +1,6 @@
+apiVersion: v2
+name: trafego-sintetico
+description: k6 a 1 req/s contra a URL pública da API, para o SLO ter o que medir
+type: application
+version: 0.1.0
+appVersion: "2.4.0"

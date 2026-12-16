@@ -10,7 +10,7 @@ Estado desejado do cluster da **SolidaryTech**. O Argo CD observa este repositó
 applications/   uma Application do Argo CD por serviço ou peça de plataforma; a root application (stage addons) sincroniza esta pasta
 apps/<serviço>/values-prod.yaml   imagem, porta, requests e limits, configuração, segredo e tabelas de cada serviço
 charts/base/    um chart só, instalado uma vez por serviço
-platform/       charts de terceiros, cada um dentro de um chart "embrulho" com o values versionado
+platform/       charts de terceiros, cada um dentro de um chart "embrulho" com o values versionado, e o chart próprio do tráfego sintético
 ```
 
 É o desenho do ToggleMaster. O CD (`reusable-workflows/cd.yml`) grava a tag nova em `apps/<serviço>/values-prod.yaml`.
@@ -68,6 +68,29 @@ Os serviços conhecem um endereço só, `otel-collector.observability.svc.cluste
 ```bash
 kubectl port-forward -n observability svc/kube-prometheus-stack-grafana 3000:80          # Grafana, sem liberar IP
 kubectl port-forward -n observability svc/kube-prometheus-stack-prometheus 9090:9090     # Prometheus (não exposto)
+```
+
+## Tráfego sintético
+
+O SLO precisa de tráfego para medir, e o ambiente não tem usuários. Um pod do k6, em `platform/trafego-sintetico`, chama a API a 1 req/s pela URL pública. Ele passa pelo DNS, pela allowlist, pelo TLS e pelo ALB, como um usuário de fora ([ADR 0055](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0055-trafego-sintetico-com-k6-num-pod-no-cluster.md)).
+
+| Rota | Parte do tráfego | Espera |
+|---|---|---|
+| `GET /ngos` | 50% | 200 |
+| `GET /ngos/{id}` | 20% | 200 |
+| `POST /donations` | 15% | 201 |
+| `GET /totais/causas` | 10% | 200 |
+| `GET /donations` | 5% | 200 |
+
+- **Taxa fixa:** o k6 inicia uma requisição por segundo, responda a API rápido ou devagar. Uma lentidão aparece no SLI, em vez de reduzir o ritmo
+- **Saída pelo NAT:** o IP do NAT entra na allowlist pelo `infra` do [`solidarytech-iac`](https://github.com/fiap-hackathon-dclt/solidarytech-iac). Sem ele, o pod só recebe timeout
+- **Ligar e desligar:** `replicas` no `values.yaml`, 1 ou 0, por PR
+- **Mudar o script:** um PR no `trafego.js`; o Reloader reinicia o pod
+- **Log:** só as falhas, uma linha por requisição errada, e o resumo por rota quando o pod é encerrado. O log não vai para o Loki, porque o Collector só recebe OTLP
+
+```bash
+kubectl logs -n trafego-sintetico deploy/trafego-sintetico          # falhas do gerador
+k6 run -e BASE_URL=https://api.solidarytech.vitaolabs.com.br platform/trafego-sintetico/trafego.js   # na sua máquina, com o IP liberado; Ctrl+C para parar
 ```
 
 ## O que ainda vai morar aqui

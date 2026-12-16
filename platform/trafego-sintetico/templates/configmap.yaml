@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-script
+  labels:
+    app.kubernetes.io/name: {{ .Release.Name }}
+    app.kubernetes.io/part-of: solidarytech
+data:
+  trafego.js: |
+    {{- .Files.Get "trafego.js" | nindent 4 }}

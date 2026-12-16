@@ -1,0 +1,17 @@
+# 0 desliga o tráfego, 1 liga (ADR 0055).
+replicas: 1
+
+# O mesmo caminho de um usuário: DNS público, allowlist, TLS e ALB.
+baseUrl: https://api.solidarytech.vitaolabs.com.br
+
+# Fixada por digest: a tag sozinha pode ser regravada.
+image: grafana/k6:2.4.0@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276
+
+# Medido a 1 req/s: até 2,4% de um núcleo e 14 MiB.
+resources:
+  requests:
+    cpu: 25m
+    memory: 32Mi
+  limits:
+    cpu: 250m
+    memory: 128Mi

@@ -1,0 +1,22 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: trafego-sintetico
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/fiap-hackathon-dclt/solidarytech-gitops.git
+    targetRevision: main
+    path: platform/trafego-sintetico
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: trafego-sintetico
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
