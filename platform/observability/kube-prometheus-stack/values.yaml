@@ -11,8 +11,25 @@ kube-prometheus-stack:
       passwordKey: admin-password
     service:
       type: ClusterIP
+    # Exposto no ALB compartilhado, só para IPs liberados (ADRs 0051 e 0053).
     ingress:
-      enabled: false
+      enabled: true
+      ingressClassName: alb
+      hosts: [grafana.solidarytech.vitaolabs.com.br]
+      path: /
+      annotations:
+        alb.ingress.kubernetes.io/group.name: solidarytech
+        alb.ingress.kubernetes.io/group.order: "40"
+        alb.ingress.kubernetes.io/scheme: internet-facing
+        alb.ingress.kubernetes.io/target-type: ip
+        alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+        alb.ingress.kubernetes.io/ssl-redirect: "443"
+        alb.ingress.kubernetes.io/security-group-prefix-lists: pl-0291706d105e28caa
+        alb.ingress.kubernetes.io/healthcheck-path: /api/health
+    # Atrás do ALB: sem isto, os links e redirecionamentos sairiam como http://…:3000.
+    grafana.ini:
+      server:
+        root_url: https://grafana.solidarytech.vitaolabs.com.br
     sidecar:
       dashboards:
         enabled: true
