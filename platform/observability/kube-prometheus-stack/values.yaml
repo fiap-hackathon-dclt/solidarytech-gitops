@@ -35,6 +35,9 @@ kube-prometheus-stack:
         enabled: true
         label: grafana_dashboard
         labelValue: "1"
+      # R4 (ADR 0050): o Grafana lê do Thanos Query, com as réplicas deduplicadas e o histórico do S3.
+      datasources:
+        url: http://thanos-query.observability:10902/
     additionalDataSources:
       - name: Loki
         uid: loki

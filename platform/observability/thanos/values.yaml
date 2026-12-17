@@ -14,11 +14,56 @@ thanos:
         region: us-east-1
         aws_sdk_auth: true
 
-  # Etapa 3 (ADR 0057): o Query e o Store Gateway entram depois.
+  # O sidecar até o Prometheus passar ao remote_write; o Receive e o Store Gateway o chart liga sozinho.
+  additionalEndpoints:
+    - dnssrv+_grpc._tcp.kube-prometheus-stack-thanos-discovery.observability.svc.cluster.local
+
   query:
-    enabled: false
+    enabled: true
+    # As 2 réplicas do Prometheus viram uma série só; o chart acrescenta receive_replica.
+    replicaLabels:
+      - prometheus_replica
+    nodeSelector:
+      role: baseline
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        memory: 512Mi
+
   storeGateway:
-    enabled: false
+    enabled: true
+    serviceAccount:
+      annotations:
+        eks.amazonaws.com/role-arn: arn:aws:iam::762103020993:role/role-eks-solidarytech-thanos-store-gateway
+    nodeSelector:
+      role: baseline
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        memory: 512Mi
+
+  compact:
+    enabled: true
+    serviceAccount:
+      annotations:
+        eks.amazonaws.com/role-arn: arn:aws:iam::762103020993:role/role-eks-solidarytech-thanos-compact
+    # R3 (ADR 0050): 30 dias, em todas as resoluções.
+    extraArgs:
+      - --retention.resolution-raw=30d
+      - --retention.resolution-5m=30d
+      - --retention.resolution-1h=30d
+    nodeSelector:
+      role: baseline
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        memory: 512Mi
 
   receive:
     enabled: true
