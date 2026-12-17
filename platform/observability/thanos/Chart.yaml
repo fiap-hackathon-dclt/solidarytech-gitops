@@ -1,0 +1,9 @@
+apiVersion: v2
+name: thanos
+description: Thanos (ADRs 0056, 0057 e 0058), pelo chart stevehipwell/thanos
+type: application
+version: 0.1.0
+dependencies:
+  - name: thanos
+    version: 1.24.3
+    repository: https://stevehipwell.github.io/helm-charts/

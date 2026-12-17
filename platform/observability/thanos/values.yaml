@@ -1,0 +1,57 @@
+thanos:
+  # Fixada por digest: o chart não é assinado (ADR 0056, H5).
+  image:
+    digest: sha256:0a546b98a8dd47735456ab389983675ee363d68127e334937a9fceeea10da5e7
+
+  # Só bucket, endpoint e região: a credencial vem da IRSA de cada componente.
+  # Sem aws_sdk_auth, o cliente S3 não lê a credencial da IRSA e tenta a role do nó.
+  objstoreConfig:
+    value: |-
+      type: S3
+      config:
+        bucket: solidarytech-thanos-762103020993
+        endpoint: s3.us-east-1.amazonaws.com
+        region: us-east-1
+        aws_sdk_auth: true
+
+  # Etapa 3 (ADR 0057): o Query e o Store Gateway entram depois.
+  query:
+    enabled: false
+  storeGateway:
+    enabled: false
+
+  receive:
+    enabled: true
+    # V2: um ingestor, uma cópia; o roteador do chart fica na frente.
+    replicationFactor: 1
+    ingestor:
+      replicas: 1
+      serviceAccount:
+        annotations:
+          eks.amazonaws.com/role-arn: arn:aws:iam::762103020993:role/role-eks-solidarytech-thanos-receive
+      # Prazo para fechar e enviar o bloco aberto ao ser desligado (V4).
+      terminationGracePeriodSeconds: 300
+      persistence:
+        enabled: true
+        storageClass: gp3
+        size: 10Gi
+        # O PVC sai junto com o StatefulSet: o disco não fica órfão no destroy.
+        retainDeleted: false
+      nodeSelector:
+        role: baseline
+      resources:
+        requests:
+          cpu: 100m
+          memory: 1Gi
+        limits:
+          memory: 2Gi
+    router:
+      replicas: 1
+      nodeSelector:
+        role: baseline
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          memory: 256Mi

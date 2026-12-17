@@ -1,0 +1,15 @@
+# O disco do Receive (ADR 0057): gp3 criptografado, criado só quando o pod já tem nó, com as tags obrigatórias.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: gp3
+provisioner: ebs.csi.aws.com
+parameters:
+  type: gp3
+  encrypted: "true"
+  tagSpecification_1: "Project=SolidaryTech"
+  tagSpecification_2: "Environment=Production"
+  tagSpecification_3: "CostCenter=NGO-Core"
+  tagSpecification_4: "ManagedBy=ebs-csi-driver"
+reclaimPolicy: Delete
+volumeBindingMode: WaitForFirstConsumer

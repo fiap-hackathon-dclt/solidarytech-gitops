@@ -68,7 +68,8 @@ jobs:
             | awk '{print "dep" NR, $1}' | while read -r name url; do
                 helm repo add "$name" "$url" >/dev/null
               done
-          for chart in $(find platform -name Chart.yaml -exec dirname {} \; | sort); do
+          # Fora o que está em charts/: dependência de um embrulho não é outro chart (desafio 0038).
+          for chart in $(find platform -name Chart.yaml -not -path '*/charts/*' -exec dirname {} \; | sort); do
             name=$(basename "$chart")
             echo "::group::$chart"
             helm dependency build "$chart"
