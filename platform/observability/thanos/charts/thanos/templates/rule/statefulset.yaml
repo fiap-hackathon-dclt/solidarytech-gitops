@@ -1,0 +1,235 @@
+{{- if .Values.rule.enabled -}}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "thanos.rule.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "thanos.rule.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ printf "%s-headless" (include "thanos.rule.fullname" .) }}
+  replicas: {{ .Values.rule.replicas }}
+  {{- with .Values.rule.updateStrategy }}
+  updateStrategy:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "thanos.rule.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "thanos.rule.selectorLabels" . | nindent 8 }}
+      {{- with .Values.rule.podLabels }}
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if or .Values.objstoreConfig.create (gt (len .Values.rule.podAnnotations) 0) }}
+      annotations:
+      {{- if .Values.objstoreConfig.create }}
+        checksum/config: {{ include "thanos.objstoreConfigHash" . }}
+      {{- end }}
+      {{- with .Values.rule.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- end }}
+    spec:
+    {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+    {{- end }}
+      serviceAccountName: {{ include "thanos.rule.serviceAccountName" . }}
+    {{- if ne .Values.rule.automountServiceAccountToken nil }}
+      automountServiceAccountToken: {{ .Values.rule.automountServiceAccountToken }}
+    {{- end }}
+    {{- with .Values.rule.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+    {{- end }}
+    {{- with .Values.rule.priorityClassName }}
+      priorityClassName: {{ . | quote }}
+    {{- end }}
+    {{- with .Values.rule.terminationGracePeriodSeconds }}
+      terminationGracePeriodSeconds: {{ . }}
+    {{- end }}
+      containers:
+        - name: thanos-rule
+          {{- with .Values.rule.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          image: {{ include "thanos.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: HOST_IP_ADDRESS
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
+          {{- with .Values.rule.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          args:
+            - rule
+            - {{ printf "--log.level=%s" .Values.logLevel }}
+            - {{ printf "--log.format=%s" .Values.logFormat }}
+            - {{ printf "--grpc-address=0.0.0.0:%d" (int .Values.rule.grpcPort) }}
+            - {{ printf "--http-address=0.0.0.0:%d" (int .Values.rule.httpPort) }}
+            - --data-dir=/var/thanos/rule
+            - --objstore.config-file=/etc/thanos/objstore.yaml
+          {{- if .Values.autoGomemlimit.enabled }}
+            - --enable-auto-gomemlimit
+          {{- with .Values.autoGomemlimit.ratio }}
+            - {{ printf "--auto-gomemlimit.ratio=%v" . }}
+          {{- end }}
+          {{- end }}
+          {{- if .Values.rule.instanceLabel }}
+            - {{ printf "--label=thanos_rule=\"%s/%s\"" .Release.Namespace (include "thanos.rule.fullname" .) }}
+          {{- end }}
+            - --label=rule_replica="$(NAME)"
+            - --alert.label-drop=rule_replica
+          {{- if .Values.receive.enabled }}
+            - --alert.label-drop=receive_replica
+          {{- end }}
+          {{- range (concat .Values.additionalReplicaLabels .Values.query.replicaLabels) | uniq }}
+            - {{ printf "--alert.label-drop=%s" . }}
+          {{- end }}
+            - {{ printf "--tsdb.retention=%s" .Values.rule.retention }}
+            - {{ printf "--tsdb.block-duration=%s" .Values.rule.blockDuration }}
+          {{- if .Values.rule.overrideQueryEndpoints }}
+            {{- range .Values.rule.overrideQueryEndpoints }}
+            - {{ printf "--query=%s" . }}
+            {{- end }}
+          {{- else if .Values.query.enabled }}
+            - {{ printf "--query=dnssrv+_http._tcp.%s.%s.svc.%s" (include "thanos.query.fullname" .) .Release.Namespace .Values.clusterDomain }}
+          {{- end }}
+            - --rule-file=/etc/thanos/rules/*.yaml
+            - --eval-interval={{ .Values.rule.evalInterval }}
+            - --alertmanagers.config-file=/etc/thanos/alertmanagers-config.yaml
+          {{- if eq (include "thanos.queryIngress.enabled" .) "true" }}
+            - {{ printf "--alert.query-url=%s" (include "thanos.queryIngress.url" .) }}
+          {{- end }}
+          {{- with .Values.rule.extraArgs }}
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          ports:
+            - name: grpc
+              protocol: TCP
+              containerPort: {{ .Values.rule.grpcPort }}
+            - name: http
+              protocol: TCP
+              containerPort: {{ .Values.rule.httpPort }}
+          livenessProbe:
+            {{- toYaml .Values.rule.livenessProbe | nindent 12 }}
+          readinessProbe:
+            {{- toYaml .Values.rule.readinessProbe | nindent 12 }}
+          volumeMounts:
+            - mountPath: /etc/thanos/objstore.yaml
+              name: objstore-config
+              subPath: {{ .Values.objstoreConfig.key }}
+              readOnly: true
+            - mountPath: /etc/thanos/alertmanagers-config.yaml
+              name: alertmanagers-config
+              subPath: {{ .Values.rule.alertmanagersConfig.key }}
+              readOnly: true
+            - mountPath: /etc/thanos/rules
+              name: rules
+              readOnly: true
+            - mountPath: /var/thanos/rule
+              name: data
+              readOnly: false
+          {{- with .Values.rule.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.rule.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      {{- if .Values.rule.configReloader.enabled }}
+        - name: config-reloader
+          image: {{ include "thanos.configReloaderImage" . }}
+          args:
+            - {{ printf "--webhook-url=http://localhost:%d/-/reload" (int .Values.rule.httpPort) }}
+            - -volume-dir=/etc/thanos/rules
+          volumeMounts:
+            - mountPath: /etc/thanos/rules
+              name: rules
+              readOnly: true
+          {{- with .Values.rule.configReloader.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.rule.configReloader.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      {{- end }}
+      volumes:
+        - name: objstore-config
+          secret:
+            secretName: {{ include "thanos.objstoreConfigSecretName" . }}
+        - name: alertmanagers-config
+          secret:
+            secretName: {{ include "thanos.rule.alertmanagersConfigSecretName" . }}
+        - name: rules
+          configMap:
+            name: {{ include "thanos.rule.rulesConfigmapName" . }}
+      {{- if not .Values.rule.persistence.enabled }}
+        - name: data
+          emptyDir: {}
+      {{- end }}
+      {{- with .Values.rule.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.rule.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.rule.affinity }}
+      {{- $_ := include "thanos.rule.patchAffinity" $ }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.rule.topologySpreadConstraints }}
+      {{- $_ := include "thanos.rule.patchTopologySpreadConstraints" $ }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.rule.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  {{- if .Values.rule.persistence.enabled }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels:
+          {{- include "thanos.rule.selectorLabels" . | nindent 10 }}
+        {{- with .Values.rule.persistence.labels }}
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        {{- with .Values.rule.persistence.annotations }}
+        annotations:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+      spec:
+      {{- with .Values.rule.persistence.storageClass }}
+      {{- if (eq "-" .) }}
+        storageClassName: ""
+      {{- else }}
+        storageClassName: {{ . }}
+      {{- end }}
+      {{- end }}
+        accessModes:
+          - {{ .Values.rule.persistence.accessMode }}
+        resources:
+          requests:
+            storage: {{ .Values.rule.persistence.size }}
+  {{- if semverCompare ">= 1.27-0" .Capabilities.KubeVersion.Version }}
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: {{ ternary "Retain" "Delete" .Values.rule.persistence.retainDeleted }}
+    whenScaled: {{ ternary "Retain" "Delete" .Values.rule.persistence.retainScaled }}
+  {{- end }}
+  {{- end }}
+{{- end -}}

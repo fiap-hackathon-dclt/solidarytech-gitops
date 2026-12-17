@@ -1,0 +1,34 @@
+{{- if and .Values.rule.enabled (or .Values.rule.httpRoute.enabled .Values.rule.ingress.enabled) -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "thanos.rule.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "thanos.rule.labels" . | nindent 4 }}
+    prometheus.io/service-monitor: "false"
+  {{- with .Values.rule.service.labels }}
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with .Values.rule.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.rule.service.type }}
+{{- if (semverCompare ">= 1.31-0" .Capabilities.KubeVersion.Version) }}
+{{- with .Values.rule.service.trafficDistribution }}
+  trafficDistribution: {{ . }}
+{{- end }}
+{{- end }}
+  ports:
+    - name: grpc
+      port: {{ .Values.rule.service.grpcPort }}
+      targetPort: grpc
+    - name: http
+      protocol: TCP
+      port: {{ .Values.rule.service.httpPort }}
+      targetPort: http
+  selector:
+    {{- include "thanos.rule.selectorLabels" . | nindent 4 }}
+{{- end -}}
