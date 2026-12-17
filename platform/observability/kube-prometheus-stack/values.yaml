@@ -84,15 +84,6 @@ kube-prometheus-stack:
         memory: 256Mi
 
   prometheus:
-    # A role do sidecar no bucket do Thanos (ADR 0056), criada pela infra.
-    serviceAccount:
-      annotations:
-        eks.amazonaws.com/role-arn: arn:aws:iam::762103020993:role/role-eks-solidarytech-thanos-sidecar
-    # O Thanos Query acha os sidecars por este Service.
-    thanosService:
-      enabled: true
-    thanosServiceMonitor:
-      enabled: true
     prometheusSpec:
       # R1 (ADR 0050): duas réplicas, uma em cada zona.
       replicas: 2
@@ -101,6 +92,9 @@ kube-prometheus-stack:
       # Identifica a origem no bucket: um Query pode juntar vários clusters.
       externalLabels:
         cluster: eks-solidarytech
+      # V1 (ADR 0057): cada amostra segue em segundos para o Receive, que guarda e envia ao S3.
+      remoteWrite:
+        - url: http://thanos-receive-router.observability:19291/api/v1/receive
       # Sem EBS CSI, um PVC nunca é atendido; o ambiente é destruído toda noite (ADR 0038).
       storageSpec:
         emptyDir:
@@ -121,22 +115,6 @@ kube-prometheus-stack:
           memory: 1Gi
         limits:
           memory: 2Gi
-      thanos:
-        # Sem aws_sdk_auth, o cliente S3 não lê a credencial da IRSA e tenta a role do nó.
-        objectStorageConfig:
-          secret:
-            type: S3
-            config:
-              bucket: solidarytech-thanos-762103020993
-              endpoint: s3.us-east-1.amazonaws.com
-              region: us-east-1
-              aws_sdk_auth: true
-        resources:
-          requests:
-            cpu: 10m
-            memory: 64Mi
-          limits:
-            memory: 256Mi
 
   kube-state-metrics:
     resources:

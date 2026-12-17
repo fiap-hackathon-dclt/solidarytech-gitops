@@ -14,10 +14,6 @@ thanos:
         region: us-east-1
         aws_sdk_auth: true
 
-  # O sidecar até o Prometheus passar ao remote_write; o Receive e o Store Gateway o chart liga sozinho.
-  additionalEndpoints:
-    - dnssrv+_grpc._tcp.kube-prometheus-stack-thanos-discovery.observability.svc.cluster.local
-
   query:
     enabled: true
     # As 2 réplicas do Prometheus viram uma série só; o chart acrescenta receive_replica.
