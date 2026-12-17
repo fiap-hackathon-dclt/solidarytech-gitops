@@ -68,7 +68,7 @@ jobs:
             | awk '{print "dep" NR, $1}' | while read -r name url; do
                 helm repo add "$name" "$url" >/dev/null
               done
-          # Fora o que está em charts/: o chart guardado do Thanos é dependência do embrulho, não outro chart.
+          # Fora o que está em charts/: dependência de um embrulho não é outro chart (desafio 0038).
           for chart in $(find platform -name Chart.yaml -not -path '*/charts/*' -exec dirname {} \; | sort); do
             name=$(basename "$chart")
             echo "::group::$chart"

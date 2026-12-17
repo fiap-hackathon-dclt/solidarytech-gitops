@@ -1,2 +1,2 @@
-# Dependências baixadas pelo helm dependency build. O chart do Thanos fica descompactado no Git (ADR 0056).
-platform/**/charts/*.tgz
+# Dependências dos charts embrulho: baixadas pelo helm dependency build, fixadas pelo Chart.lock.
+platform/**/charts/

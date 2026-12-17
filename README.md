@@ -10,7 +10,7 @@ Estado desejado do cluster da **SolidaryTech**. O Argo CD observa este repositó
 applications/   uma Application do Argo CD por serviço ou peça de plataforma; a root application (stage addons) sincroniza esta pasta
 apps/<serviço>/values-prod.yaml   imagem, porta, requests e limits, configuração, segredo e tabelas de cada serviço
 charts/base/    um chart só, instalado uma vez por serviço
-platform/       charts de terceiros, cada um dentro de um chart "embrulho" com o values versionado, e o chart próprio do tráfego sintético. O chart do Thanos fica descompactado no Git
+platform/       charts de terceiros, cada um dentro de um chart "embrulho" com o values versionado, e o chart próprio do tráfego sintético
 ```
 
 É o desenho do ToggleMaster. O CD (`reusable-workflows/cd.yml`) grava a tag nova em `apps/<serviço>/values-prod.yaml`.
@@ -59,14 +59,14 @@ Os serviços conhecem um endereço só, `otel-collector.observability.svc.cluste
 | `platform/observability/kube-prometheus-stack` | 94.4.2 | Prometheus, Grafana e as métricas de nó, container e objetos do cluster. Traz os CRDs de `ServiceMonitor`. O Prometheus roda em duas réplicas, uma por zona, cada uma com o sidecar do Thanos | -3 |
 | `platform/observability/loki` | 7.7.0 (Loki 3.6.20) | Logs, recebidos do Collector por OTLP. Monolítico | -2 |
 | `platform/observability/otel-collector` | 0.184.1 (Collector 0.166.0) | O ponto único da telemetria. A configuração é montada no template do chart embrulho | -1 |
-| `platform/observability/thanos` | `stevehipwell/thanos` 1.24.3 (Thanos 0.42.5), guardado em `charts/` | O Receive: um roteador e um ingestor, com disco gp3 de 10 GiB, que grava no S3. Por enquanto ocioso: o Prometheus passa a enviar a ele numa etapa seguinte ([ADR 0057](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0057-thanos-receive-com-disco-e-desligamento-antes-do-destroy.md)) | — |
+| `platform/observability/thanos` | `stevehipwell/thanos` 1.24.3 (Thanos 0.42.5) | O Receive: um roteador e um ingestor, com disco gp3 de 10 GiB, que grava no S3. Por enquanto ocioso: o Prometheus passa a enviar a ele numa etapa seguinte ([ADR 0057](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0057-thanos-receive-com-disco-e-desligamento-antes-do-destroy.md)) | — |
 
 - **Discos:** o Prometheus guarda 24 h (ou 3 GB) e o Loki 24 h, em `emptyDir`. O único disco é o do ingestor do Receive, num StorageClass `gp3` do driver EBS CSI, criptografado e com as tags obrigatórias. Ele sai junto com o StatefulSet, para não ficar órfão no destroy
 - **Histórico no S3:** o sidecar do Thanos envia cada bloco de 2 h ao bucket `solidarytech-thanos-<conta>`, do `foundation`, que sobrevive ao destroy. Ele entra pela role IRSA `role-eks-solidarytech-thanos-sidecar`, com `aws_sdk_auth: true`, sem o qual o cliente S3 ignora a IRSA. Cada destroy perde até ~3 h, o bloco ainda aberto, até a troca do sidecar pelo Receive. Tudo sai com o rótulo `cluster="eks-solidarytech"` ([ADR 0056](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0056-thanos-sem-disco-antes-do-slo.md))
 - **Datadog:** `datadog.enabled` no `values.yaml` do Collector liga, junto, o `ExternalSecret` da conta, o exporter e o connector do Datadog nos pipelines e as variáveis do pod ([ADRs 0044](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0044-conta-do-datadog-trocavel.md) e [0045](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0045-collector-envia-pelo-exporter-do-datadog.md)). A key e o site vêm do Secrets Manager, gravados pelo `IaC — Observability`
 - **A configuração do Collector usa os nomes atuais dos componentes** (`k8s_attributes`, `otlp_http`); foi validada com o binário do Collector 0.166.0, com o Datadog desligado e ligado
 - **Grafana:** em <https://grafana.solidarytech.vitaolabs.com.br>, só para IPs liberados (o mesmo ALB da API). Usuário `admin` e a senha do secret `GRAFANA_ADMIN_PASSWORD`, trazida do Secrets Manager por um `ExternalSecret`. A senha gerada pelo chart mudaria a cada sync do Argo CD
-- **Versões fixadas** pelo `Chart.lock` de cada embrulho; os `.tgz` baixados ficam fora do git. A exceção é o `stevehipwell/thanos`: sem versão assinada e com um mantenedor só, ele fica descompactado em `platform/observability/thanos/charts/thanos/`, com o sha256 conferido (`a772c804…`). Atualizar é trocar a pasta num PR, com o diff à vista ([ADR 0056](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0056-thanos-sem-disco-antes-do-slo.md))
+- **Versões fixadas** pelo `Chart.lock` de cada embrulho; os `.tgz` baixados ficam fora do git. O `stevehipwell/thanos` tem um mantenedor só e não assina as versões: a imagem vai fixada por digest, e uma atualização dele pede a comparação do `helm template` das duas versões ([ADR 0058](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0058-chart-do-thanos-baixado-como-os-outros.md))
 
 ```bash
 kubectl port-forward -n observability svc/kube-prometheus-stack-grafana 3000:80          # Grafana, sem liberar IP

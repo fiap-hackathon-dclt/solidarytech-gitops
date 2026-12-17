@@ -1,6 +1,6 @@
 dependencies:
 - name: thanos
-  repository: ""
+  repository: https://stevehipwell.github.io/helm-charts/
   version: 1.24.3
-digest: sha256:950ec6d11a13c2e0a1be4d6b98b2a1a1775d39a391f8d1b0a8d5c7b384113a5b
-generated: "2026-12-17T10:05:30.1138455-03:00"
+digest: sha256:5faddd1d64f0ff1bb977d1791ec5ee1c242f1a3cfdddae81a727036aa244fe7b
+generated: "2026-12-17T10:21:51.3473408-03:00"
