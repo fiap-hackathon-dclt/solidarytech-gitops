@@ -87,7 +87,7 @@ jobs:
             echo "::endgroup::"
           done
 
-      # O kubeconform não lê PromQL: o promtool executa as regras com dados simulados (desafio 0039).
+      # O kubeconform não lê PromQL: o promtool executa as regras e os alertas com dados simulados (desafio 0039).
       - name: Test Prometheus rules
         run: |
           set -euo pipefail
@@ -99,7 +99,29 @@ jobs:
           dir=$(mktemp -d)
           cp platform/observability/slo/tests/*_test.yaml "$dir"
           yq 'select(.kind == "PrometheusRule") | .spec' "$RUNNER_TEMP/rendered/slo/slo.yaml" > "$dir/rules.yaml"
+          yq -o json '.alertas' platform/observability/slo/values.yaml \
+            | jq -f platform/observability/slo/tests/alertas.jq > "$dir/alertas.yaml"
           promtool test rules "$dir"/*_test.yaml
+
+      # Um arquivo inválido deixaria o Grafana sem alertas na manhã seguinte, sem aviso (desafio 0039).
+      - name: Load Grafana alerts
+        run: |
+          set -euo pipefail
+          image=$(yq 'select(.kind == "Deployment" and .metadata.name == "kube-prometheus-stack-grafana")
+            | .spec.template.spec.containers[] | select(.name == "grafana") | .image' \
+            "$RUNNER_TEMP/rendered/kube-prometheus-stack/kube-prometheus-stack.yaml")
+          dir=$(mktemp -d)
+          yq 'select(.metadata.name == "slo-alertas") | .data[]' "$RUNNER_TEMP/rendered/slo/slo.yaml" > "$dir/alertas.yaml"
+          # O Grafana roda sem root e precisa ler a pasta.
+          chmod -R a+rX "$dir"
+          docker run -d --name grafana -p 127.0.0.1:3000:3000 \
+            -v "$dir:/etc/grafana/provisioning/alerting:ro" "$image"
+          curl -fsS -o /dev/null --retry 30 --retry-delay 2 --retry-all-errors http://127.0.0.1:3000/api/health \
+            || { docker logs grafana; exit 1; }
+          loaded=$(curl -fsS -u admin:admin http://127.0.0.1:3000/api/v1/provisioning/alert-rules | jq length)
+          expected=$(yq '.alertas | length' platform/observability/slo/values.yaml)
+          echo "Alertas no values: $expected. Carregados no Grafana: $loaded."
+          test "$loaded" = "$expected"
 
       - name: Validate Applications
         run: |
