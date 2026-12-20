@@ -1,0 +1,71 @@
+rule_files: [rules.yaml, alertas.yaml]
+evaluation_interval: 30s
+
+tests:
+  # 4320 requisições e 5 erros: 116% do budget, mas abaixo do volume mínimo.
+  - name: dia bom, com pouco volume e poucos erros
+    interval: 30s
+    input_series:
+      - {series: 'http_server_request_duration_seconds_count{exported_job="solidarytech/donation-service",http_route="/donations",http_response_status_code="200"}', values: 0+6x720}
+      - {series: 'http_server_request_duration_seconds_bucket{exported_job="solidarytech/donation-service",http_route="/donations",http_response_status_code="200",le="0.1"}', values: 0+6x720}
+      - {series: 'http_server_request_duration_seconds_count{exported_job="solidarytech/donation-service",http_route="/donations",http_response_status_code="500"}', values: 0+1x5 5+0x714}
+      - {series: 'probe_success{target="donation-health"}', values: 1x720}
+    alert_rule_test: &nenhum
+      - {eval_time: 6h, alertname: donation-erros-rapido}
+      - {eval_time: 6h, alertname: donation-erros-lento}
+      - {eval_time: 6h, alertname: donation-lentas-rapido}
+      - {eval_time: 6h, alertname: donation-lentas-lento}
+      - {eval_time: 6h, alertname: donation-erros-budget}
+      - {eval_time: 6h, alertname: donation-lentas-budget}
+      - {eval_time: 6h, alertname: donation-sonda}
+
+  # 100 erros em 10 min, entre 5h20 e 5h30. Às 6h, só as janelas longas ainda enxergam o pico.
+  - name: pico de erros dispara e para sozinho
+    interval: 30s
+    input_series:
+      - {series: 'http_server_request_duration_seconds_count{exported_job="solidarytech/donation-service",http_route="/donations",http_response_status_code="200"}', values: 0+10x720}
+      - {series: 'http_server_request_duration_seconds_bucket{exported_job="solidarytech/donation-service",http_route="/donations",http_response_status_code="200",le="0.1"}', values: 0+10x720}
+      - {series: 'http_server_request_duration_seconds_count{exported_job="solidarytech/donation-service",http_route="/donations",http_response_status_code="500"}', values: 0+0x640 5+5x19 100+0x59}
+      - {series: 'http_server_request_duration_seconds_bucket{exported_job="solidarytech/donation-service",http_route="/donations",http_response_status_code="500",le="0.1"}', values: 0+0x640 5+5x19 100+0x59}
+    alert_rule_test:
+      - {eval_time: 5h30m, alertname: donation-erros-rapido, exp_alerts: [{}]}
+      - {eval_time: 5h30m, alertname: donation-erros-lento, exp_alerts: [{}]}
+      - {eval_time: 5h30m, alertname: donation-lentas-rapido}
+      - {eval_time: 5h30m, alertname: donation-lentas-lento}
+      - {eval_time: 6h, alertname: donation-erros-rapido}
+      - {eval_time: 6h, alertname: donation-erros-lento}
+
+  # 10% de lentas o dia todo: 10×, entre o limite lento (6×) e o rápido (14,4×).
+  - name: lentidão constante vaza o budget, sem pressa
+    interval: 30s
+    input_series:
+      - {series: 'http_server_request_duration_seconds_count{exported_job="solidarytech/donation-service",http_route="/donations",http_response_status_code="200"}', values: 0+100x720}
+      - {series: 'http_server_request_duration_seconds_bucket{exported_job="solidarytech/donation-service",http_route="/donations",http_response_status_code="200",le="0.1"}', values: 0+90x720}
+    alert_rule_test:
+      - {eval_time: 6h, alertname: donation-lentas-rapido}
+      - {eval_time: 6h, alertname: donation-lentas-lento, exp_alerts: [{}]}
+      - {eval_time: 6h, alertname: donation-lentas-budget, exp_alerts: [{}]}
+      - {eval_time: 6h, alertname: donation-erros-budget}
+
+  # 0,06% de erros e 0,4% de lentas: 60% e 40% do budget, sem burn rate alto.
+  - name: só o consumo do mês
+    interval: 30s
+    input_series:
+      - {series: 'http_server_request_duration_seconds_count{exported_job="solidarytech/donation-service",http_route="/donations",http_response_status_code="200"}', values: 0+9994x720}
+      - {series: 'http_server_request_duration_seconds_bucket{exported_job="solidarytech/donation-service",http_route="/donations",http_response_status_code="200",le="0.1"}', values: 0+9954x720}
+      - {series: 'http_server_request_duration_seconds_count{exported_job="solidarytech/donation-service",http_route="/donations",http_response_status_code="500"}', values: 0+6x720}
+      - {series: 'http_server_request_duration_seconds_bucket{exported_job="solidarytech/donation-service",http_route="/donations",http_response_status_code="500",le="0.1"}', values: 0+6x720}
+    alert_rule_test:
+      - {eval_time: 6h, alertname: donation-erros-budget, exp_alerts: [{}]}
+      - {eval_time: 6h, alertname: donation-lentas-budget}
+      - {eval_time: 6h, alertname: donation-erros-lento}
+
+  # Falha de 1 min aos 5 min, e falha de verdade a partir dos 10 min.
+  - name: sonda oscila e depois cai
+    interval: 30s
+    input_series:
+      - {series: 'probe_success{target="donation-health"}', values: 1x9 0x1 1x7 0x20}
+    alert_rule_test:
+      - {eval_time: 6m, alertname: donation-sonda}
+      - {eval_time: 11m, alertname: donation-sonda}
+      - {eval_time: 13m, alertname: donation-sonda, exp_alerts: [{exp_labels: {target: donation-health}}]}
