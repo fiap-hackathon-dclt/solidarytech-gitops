@@ -127,6 +127,7 @@ O workflow [`validate.yml`](.github/workflows/validate.yml) roda em todo PR e em
 |---|---|
 | `helm lint` e `helm template` de cada serviço, com o próprio values | Values sem campo obrigatório, como a `tag`, e erro no template |
 | kubeconform estrito, com os schemas do Kubernetes 1.37 e dos CRDs | Campo com erro de digitação, tipo errado e objeto sem schema conhecido |
+| `promtool test rules` nas regras do chart `slo`, com os dados simulados de `platform/observability/slo/tests/` | PromQL quebrado ou conta errada, que o kubeconform não lê: para ele, a expressão é só um texto. Quem muda uma regra atualiza o resultado esperado no mesmo PR |
 | kubeconform nas `applications/` | O mesmo, nas Applications do Argo CD |
 | Trivy `config` no que cada chart renderiza, **em modo relatório** | Configuração insegura: pod sem `securityContext`, root, sistema de arquivos com escrita, `hostPath`, RBAC amplo. **Não reprova**: a tabela por chart e por regra sai no resumo do job, e os JSONs ficam 30 dias como artefato `trivy-config`, no caminho `solidarytech-gitops/<chart>/<sha>/`, que é o mesmo das esteiras e está pronto para o DefectDojo ([ADR 0056](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0056-thanos-sem-disco-antes-do-slo.md)) |
 

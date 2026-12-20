@@ -87,6 +87,20 @@ jobs:
             echo "::endgroup::"
           done
 
+      # O kubeconform não lê PromQL: o promtool executa as regras com dados simulados (desafio 0039).
+      - name: Test Prometheus rules
+        run: |
+          set -euo pipefail
+          # A mesma versão que o chart instala no cluster.
+          version=$(yq 'select(.kind == "Prometheus") | .spec.version' \
+            "$RUNNER_TEMP/rendered/kube-prometheus-stack/kube-prometheus-stack.yaml" | sed -E 's/^v|-distroless$//g')
+          curl -fsSL "https://github.com/prometheus/prometheus/releases/download/v$version/prometheus-$version.linux-amd64.tar.gz" \
+            | tar -xz -C /usr/local/bin --strip-components=1 "prometheus-$version.linux-amd64/promtool"
+          dir=$(mktemp -d)
+          cp platform/observability/slo/tests/*_test.yaml "$dir"
+          yq 'select(.kind == "PrometheusRule") | .spec' "$RUNNER_TEMP/rendered/slo/slo.yaml" > "$dir/rules.yaml"
+          promtool test rules "$dir"/*_test.yaml
+
       - name: Validate Applications
         run: |
           kubeconform -strict -summary -kubernetes-version "$KUBERNETES_VERSION" \

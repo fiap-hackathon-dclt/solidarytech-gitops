@@ -1,0 +1,51 @@
+# Uma amostra a cada 30 s: '0+6x720' começa em 0 e soma 6, 720 vezes (6 h).
+rule_files: [rules.yaml]
+evaluation_interval: 30s
+
+tests:
+  - name: dia bom, com outra rota e outro serviço dando erro
+    interval: 30s
+    input_series:
+      - series: http_server_request_duration_seconds_count{exported_job="solidarytech/donation-service",http_route="/donations",http_response_status_code="201"}
+        values: 0+6x720
+      - series: http_server_request_duration_seconds_bucket{exported_job="solidarytech/donation-service",http_route="/donations",http_response_status_code="201",le="0.1"}
+        values: 0+6x720
+      - series: http_server_request_duration_seconds_count{exported_job="solidarytech/donation-service",http_route="/outra",http_response_status_code="503"}
+        values: 0+9x720
+      - series: http_server_request_duration_seconds_count{exported_job="solidarytech/ngo-service",http_route="/donations",http_response_status_code="500"}
+        values: 0+9x720
+    promql_expr_test:
+      # 6 a cada 30 s = 0,2 por segundo = 720 por hora.
+      - {expr: 'donation:requisicoes:taxa_5m', eval_time: 6h, exp_samples: [{labels: 'donation:requisicoes:taxa_5m', value: 0.2}]}
+      - {expr: 'round(sum_over_time(donation:requisicoes:taxa_5m[1h]) * 30)', eval_time: 6h, exp_samples: [{value: 720}]}
+      # Zero, e não vazio.
+      - {expr: 'donation:erros:taxa_5m', eval_time: 6h, exp_samples: [{labels: 'donation:erros:taxa_5m', value: 0}]}
+      - {expr: 'donation:erros:razao_6h', eval_time: 6h, exp_samples: [{labels: 'donation:erros:razao_6h', value: 0}]}
+
+  # 10 requisições boas a cada 30 s. No pico, mais 5 erros, e 2 das 10 passam de 100 ms.
+  - name: pico entre 5h20 e 5h30, visto por cada janela
+    interval: 30s
+    input_series:
+      - series: http_server_request_duration_seconds_count{exported_job="solidarytech/donation-service",http_route="/donations",http_response_status_code="200"}
+        values: 0+10x720
+      - series: http_server_request_duration_seconds_bucket{exported_job="solidarytech/donation-service",http_route="/donations",http_response_status_code="200",le="0.1"}
+        values: 0+10x640 6408+8x19 6570+10x59
+      - series: http_server_request_duration_seconds_count{exported_job="solidarytech/donation-service",http_route="/donations",http_response_status_code="500"}
+        values: 0+0x640 5+5x19 100+0x59
+      - series: http_server_request_duration_seconds_bucket{exported_job="solidarytech/donation-service",http_route="/donations",http_response_status_code="500",le="0.1"}
+        values: 0+0x640 5+5x19 100+0x59
+    promql_expr_test:
+      # Erros: 50 em 150, 100 em 700, 100 em 1300 e 100 em 6700. Duas casas: o rate extrapola as bordas.
+      - {expr: 'round(donation:erros:razao_5m, 0.01)', eval_time: 5h30m, exp_samples: [{value: 0.33}]}
+      - {expr: 'round(donation:erros:razao_30m, 0.01)', eval_time: 5h30m, exp_samples: [{value: 0.14}]}
+      - {expr: 'round(donation:erros:razao_1h, 0.01)', eval_time: 5h30m, exp_samples: [{value: 0.08}]}
+      - {expr: 'round(donation:erros:razao_6h, 0.01)', eval_time: 5h30m, exp_samples: [{value: 0.01}]}
+      # Lentas: 20 em 150, 40 em 700, 40 em 1300 e 40 em 6700.
+      - {expr: 'round(donation:lentas:razao_5m, 0.01)', eval_time: 5h30m, exp_samples: [{value: 0.13}]}
+      - {expr: 'round(donation:lentas:razao_30m, 0.01)', eval_time: 5h30m, exp_samples: [{value: 0.06}]}
+      - {expr: 'round(donation:lentas:razao_1h, 0.01)', eval_time: 5h30m, exp_samples: [{value: 0.03}]}
+      - {expr: 'round(donation:lentas:razao_6h, 0.01)', eval_time: 5h30m, exp_samples: [{value: 0.01}]}
+      # Em 5 min: 150 requisições, 50 erros e 20 lentas.
+      - {expr: 'round(donation:requisicoes:taxa_5m * 300)', eval_time: 5h30m, exp_samples: [{value: 150}]}
+      - {expr: 'round(donation:erros:taxa_5m * 300)', eval_time: 5h30m, exp_samples: [{value: 50}]}
+      - {expr: 'round(donation:lentas:taxa_5m * 300)', eval_time: 5h30m, exp_samples: [{value: 20}]}
