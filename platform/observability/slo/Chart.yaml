@@ -1,0 +1,5 @@
+apiVersion: v2
+name: slo
+description: SLOs do donation-service como código (ADRs 0059 a 0062 e 0066)
+type: application
+version: 0.1.0
