@@ -1,0 +1,19 @@
+prometheus-blackbox-exporter:
+  fullnameOverride: blackbox-exporter
+
+  # Cria o objeto Probe: diz ao Prometheus o que pedir para a sonda chamar.
+  probe:
+    enabled: true
+    targets:
+      - name: donation-health
+        url: https://api.solidarytech.vitaolabs.com.br/donations/health
+        # Aceita só 2xx, em até 5 s (padrão do chart).
+        module: http_2xx
+        interval: 30s
+
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 64Mi
