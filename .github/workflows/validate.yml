@@ -123,6 +123,10 @@ jobs:
           echo "Alertas no values: $expected. Carregados no Grafana: $loaded."
           test "$loaded" = "$expected"
 
+      # Para o kubeconform, o JSON do dashboard é só texto dentro do ConfigMap.
+      - name: Check dashboards
+        run: jq -es 'all(.uid and (.panels | length > 0))' platform/observability/*/dashboards/*.json
+
       - name: Validate Applications
         run: |
           kubeconform -strict -summary -kubernetes-version "$KUBERNETES_VERSION" \
