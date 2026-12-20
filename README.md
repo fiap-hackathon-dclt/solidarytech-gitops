@@ -18,6 +18,7 @@ platform/       charts de terceiros, cada um dentro de um chart "embrulho" com o
 | Peça do chart | O que faz |
 |---|---|
 | `Deployment`, `Service` e `Ingress` | O `Service` é `ClusterIP`. Com `ingress.enabled`, o serviço sai pelo ALB compartilhado em `https://api.solidarytech.vitaolabs.com.br`, só para IPs liberados ([ADRs 0051](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0051-exposicao-com-dominio-e-allowlist.md) e [0053](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0053-allowlist-em-prefix-list-liberada-por-script.md)) |
+| Encerramento do pod | Antes de encerrar, o pod continua atendendo por 15 s (`preStop`), para o ALB parar de mandar tráfego. Sem isso, cada deploy derrubava requisições ([desafio 0040](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/desafios/0040-deploy-derruba-requisicoes.md)) |
 | `ServiceAccount` | Anotada com a role IRSA do serviço, criada pela `infra` |
 | `ConfigMap` | Configuração que não é segredo (fila, tabela, região), como variável de ambiente. Mudou, os pods reiniciam |
 | `ExternalSecret` | A `DATABASE_URL`, lida do Secrets Manager pelo `ClusterSecretStore` da `addons` |

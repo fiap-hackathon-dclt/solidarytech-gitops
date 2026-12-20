@@ -30,6 +30,8 @@ spec:
         {{- end }}
     spec:
       serviceAccountName: {{ include "solidarytech-base.serviceAccountName" . }}
+      # 15 s de espera, mais os 30 s que o pod já tinha para encerrar.
+      terminationGracePeriodSeconds: 45
       containers:
         - name: {{ .Release.Name }}
           image: "{{ required "image.repository é obrigatório" .Values.image.repository }}:{{ required "image.tag é obrigatório" .Values.image.tag }}"
@@ -69,6 +71,11 @@ spec:
           {{- end }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
+          lifecycle:
+            # O pod segue atendendo enquanto o ALB para de mandar tráfego (desafio 0040).
+            preStop:
+              sleep:
+                seconds: 15
           {{- if .Values.readinessProbe.enabled }}
           readinessProbe:
             httpGet:
