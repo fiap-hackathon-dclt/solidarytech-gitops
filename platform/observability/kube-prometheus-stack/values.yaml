@@ -31,6 +31,9 @@ kube-prometheus-stack:
       server:
         root_url: https://grafana.solidarytech.vitaolabs.com.br
     sidecar:
+      # Carrega os alertas escritos em ConfigMaps com o rótulo grafana_alert (ADR 0062).
+      alerts:
+        enabled: true
       dashboards:
         enabled: true
         label: grafana_dashboard

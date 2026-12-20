@@ -4,3 +4,58 @@ sli:
   rota: /donations
   # Precisa ser um bucket do histograma; em segundos.
   limiteLatencia: "0.1"
+
+# Os 7 alertas da ADR 0062. O molde que os transforma em regras do Grafana está em templates/alertas.yaml.
+alertas:
+  # Burn rate: o menor valor das duas janelas. Só passa do limite se as duas passarem.
+  - uid: donation-erros-rapido
+    titulo: "Erros: budget acabando rápido"
+    slo: disponibilidade
+    consulta: min({__name__=~"donation:erros:razao_(1h|5m)"}) / 0.001
+    acimaDe: 14.4
+    resumo: Os erros gastam o budget {{ printf "%.1f" $values.A.Value }}× mais rápido que o permitido, na última hora e nos últimos 5 min.
+  - uid: donation-erros-lento
+    titulo: "Erros: budget vazando"
+    slo: disponibilidade
+    consulta: min({__name__=~"donation:erros:razao_(6h|30m)"}) / 0.001
+    acimaDe: 6
+    resumo: Os erros gastam o budget {{ printf "%.1f" $values.A.Value }}× mais rápido que o permitido, nas últimas 6 h e nos últimos 30 min.
+  - uid: donation-lentas-rapido
+    titulo: "Lentidão: budget acabando rápido"
+    slo: latencia
+    consulta: min({__name__=~"donation:lentas:razao_(1h|5m)"}) / 0.01
+    acimaDe: 14.4
+    resumo: A lentidão gasta o budget {{ printf "%.1f" $values.A.Value }}× mais rápido que o permitido, na última hora e nos últimos 5 min.
+  - uid: donation-lentas-lento
+    titulo: "Lentidão: budget vazando"
+    slo: latencia
+    consulta: min({__name__=~"donation:lentas:razao_(6h|30m)"}) / 0.01
+    acimaDe: 6
+    resumo: A lentidão gasta o budget {{ printf "%.1f" $values.A.Value }}× mais rápido que o permitido, nas últimas 6 h e nos últimos 30 min.
+
+  # Consumo do budget em 30 dias, em %. Só vale a partir de 10 mil requisições: antes, um erro sozinho já dispararia.
+  - uid: donation-erros-budget
+    titulo: "Erros: metade do budget do mês consumida"
+    slo: disponibilidade
+    consulta: >-
+      100 * sum_over_time(donation:erros:taxa_5m[30d]) / sum_over_time(donation:requisicoes:taxa_5m[30d]) / 0.001
+      and sum_over_time(donation:requisicoes:taxa_5m[30d]) * 30 > 10000
+    acimaDe: 50
+    resumo: Os erros já consumiram {{ printf "%.0f" $values.A.Value }}% do budget de 30 dias.
+  - uid: donation-lentas-budget
+    titulo: "Lentidão: metade do budget do mês consumida"
+    slo: latencia
+    consulta: >-
+      100 * sum_over_time(donation:lentas:taxa_5m[30d]) / sum_over_time(donation:requisicoes:taxa_5m[30d]) / 0.01
+      and sum_over_time(donation:requisicoes:taxa_5m[30d]) * 30 > 10000
+    acimaDe: 50
+    resumo: A lentidão já consumiu {{ printf "%.0f" $values.A.Value }}% do budget de 30 dias.
+
+  # A sonda do Blackbox. Sem dado também dispara: sonda parada é ficar no escuro.
+  - uid: donation-sonda
+    titulo: "Sonda: não dá para doar"
+    consulta: probe_success{target="donation-health"}
+    abaixoDe: 1
+    por: 2m
+    semDados: Alerting
+    resumo: A sonda não consegue doar pela URL pública há 2 min. O serviço, o banco ou o caminho até eles está fora.
