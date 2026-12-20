@@ -1,0 +1,6 @@
+# Os SLIs da ADR 0059: o que é medido e o limite de latência.
+sli:
+  job: solidarytech/donation-service
+  rota: /donations
+  # Precisa ser um bucket do histograma; em segundos.
+  limiteLatencia: "0.1"

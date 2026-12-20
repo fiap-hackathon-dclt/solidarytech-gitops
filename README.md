@@ -10,7 +10,7 @@ Estado desejado do cluster da **SolidaryTech**. O Argo CD observa este repositó
 applications/   uma Application do Argo CD por serviço ou peça de plataforma; a root application (stage addons) sincroniza esta pasta
 apps/<serviço>/values-prod.yaml   imagem, porta, requests e limits, configuração, segredo e tabelas de cada serviço
 charts/base/    um chart só, instalado uma vez por serviço
-platform/       charts de terceiros, cada um dentro de um chart "embrulho" com o values versionado, e o chart próprio do tráfego sintético
+platform/       charts de terceiros, cada um dentro de um chart "embrulho" com o values versionado, e os charts próprios do tráfego sintético e do SLO
 ```
 
 É o desenho do ToggleMaster. O CD (`reusable-workflows/cd.yml`) grava a tag nova em `apps/<serviço>/values-prod.yaml`.
@@ -61,6 +61,7 @@ Os serviços conhecem um endereço só, `otel-collector.observability.svc.cluste
 | `platform/observability/loki` | 7.7.0 (Loki 3.6.20) | Logs, recebidos do Collector por OTLP. Monolítico | -2 |
 | `platform/observability/otel-collector` | 0.184.1 (Collector 0.166.0) | O ponto único da telemetria. A configuração é montada no template do chart embrulho | -1 |
 | `platform/observability/thanos` | `stevehipwell/thanos` 1.24.3 (Thanos 0.42.5) | O Receive (um roteador e um ingestor, com disco gp3 de 10 GiB, que grava no S3), o Query (junta o Receive e o Store Gateway, e deduplica as réplicas por `prometheus_replica` e `receive_replica`), o Store Gateway (lê o histórico do S3) e o Compactor (um só; compacta, faz downsampling e apaga depois de 30 dias, em todas as resoluções) ([ADRs 0050](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0050-prometheus-em-duas-zonas-com-thanos.md) e [0057](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0057-thanos-receive-com-disco-e-desligamento-antes-do-destroy.md)) | — |
+| `platform/observability/slo` | próprio | As regras de gravação do SLO do `donation-service`: 11 contas que o Prometheus faz a cada 30 s e guarda como séries `donation:*`, lidas pelo dashboard e pelos alertas ([ADR 0061](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0061-regras-de-gravacao-a-mao-e-30-dias-pela-razao-das-somas.md)) | — |
 
 - **Discos:** o Prometheus guarda 24 h (ou 3 GB) e o Loki 24 h, em `emptyDir`. O único disco é o do ingestor do Receive, num StorageClass `gp3` do driver EBS CSI, criptografado e com as tags obrigatórias. Ele sai junto com o StatefulSet, para não ficar órfão no destroy
 - **Histórico no S3:** o Prometheus envia cada amostra em segundos, por `remote_write`, ao Thanos Receive, que fecha um bloco a cada 2 h e o envia ao bucket `solidarytech-thanos-<conta>`, do `foundation`, que sobrevive ao destroy. O Receive entra pela role IRSA `role-eks-solidarytech-thanos-receive`, com `aws_sdk_auth: true`, sem o qual o cliente S3 ignora a IRSA. Ao ser desligado, ele fecha e envia o bloco aberto. Tudo sai com o rótulo `cluster="eks-solidarytech"` ([ADR 0057](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0057-thanos-receive-com-disco-e-desligamento-antes-do-destroy.md))

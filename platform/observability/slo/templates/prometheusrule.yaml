@@ -1,0 +1,29 @@
+{{- $sel := printf "exported_job=%q,http_route=%q" .Values.sli.job .Values.sli.rota }}
+{{- $total := printf "http_server_request_duration_seconds_count{%s}" $sel }}
+{{- $erros := printf "http_server_request_duration_seconds_count{%s,http_response_status_code=~\"5..\"}" $sel }}
+{{- $rapidas := printf "http_server_request_duration_seconds_bucket{%s,le=%q}" $sel .Values.sli.limiteLatencia }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: slo-donation-service
+spec:
+  groups:
+    - name: slo-donation-service
+      # Fixo: o dashboard converte taxa em requisições multiplicando por 30 s.
+      interval: 30s
+      rules:
+        # Base dos 30 dias: o Grafana soma estas três no Thanos (ADR 0061).
+        - record: donation:requisicoes:taxa_5m
+          expr: sum(rate({{ $total }}[5m]))
+        # Sem nenhum 5xx a série não existe; o vector(0) grava zero, e não vazio.
+        - record: donation:erros:taxa_5m
+          expr: sum(rate({{ $erros }}[5m])) or vector(0)
+        - record: donation:lentas:taxa_5m
+          expr: sum(rate({{ $total }}[5m])) - sum(rate({{ $rapidas }}[5m]))
+        # Janelas do burn rate. Nenhuma de 1 dia ou mais: o Prometheus só guarda o dia.
+        {{- range list "5m" "30m" "1h" "6h" }}
+        - record: donation:erros:razao_{{ . }}
+          expr: (sum(rate({{ $erros }}[{{ . }}])) or vector(0)) / sum(rate({{ $total }}[{{ . }}]))
+        - record: donation:lentas:razao_{{ . }}
+          expr: 1 - sum(rate({{ $rapidas }}[{{ . }}])) / sum(rate({{ $total }}[{{ . }}]))
+        {{- end }}
