@@ -36,7 +36,7 @@
     {
       "id": 2,
       "type": "stat",
-      "title": "SLI dos 30 dias (meta: 99,9%)",
+      "title": "SLI medido em 30 dias (SLO: 99,9%)",
       "description": "Requisições a /donations sem 5xx, entre todas as que chegaram ao serviço em 30 dias.",
       "datasource": {
         "type": "prometheus",
@@ -45,7 +45,7 @@
       "gridPos": {
         "x": 0,
         "y": 1,
-        "w": 5,
+        "w": 6,
         "h": 6
       },
       "targets": [
@@ -99,16 +99,16 @@
     {
       "id": 3,
       "type": "gauge",
-      "title": "Budget restante",
-      "description": "Quanto ainda dá para falhar em 30 dias. Amarelo abaixo de 50%, quando o alerta dispara. Vermelho quando acaba.",
+      "title": "Budget consumido",
+      "description": "Quanto já foi gasto do que dá para falhar em 30 dias. Amarelo a partir de 50%, quando o alerta dispara. Vermelho em 100%, quando acaba.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 5,
+        "x": 6,
         "y": 1,
-        "w": 5,
+        "w": 6,
         "h": 6
       },
       "targets": [
@@ -118,8 +118,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "100 * (1 - sum_over_time(donation:erros:taxa_5m[30d]) / sum_over_time(donation:requisicoes:taxa_5m[30d]) / 0.001)",
-          "legendFormat": "Restante",
+          "expr": "100 * sum_over_time(donation:erros:taxa_5m[30d]) / sum_over_time(donation:requisicoes:taxa_5m[30d]) / 0.001",
+          "legendFormat": "Consumido",
           "instant": true,
           "range": false
         }
@@ -135,16 +135,16 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "#dc3c3d",
+                "color": "#0aac23",
                 "value": null
               },
               {
                 "color": "#fbb315",
-                "value": 0.001
+                "value": 50
               },
               {
-                "color": "#0aac23",
-                "value": 50
+                "color": "#dc3c3d",
+                "value": 100
               }
             ]
           }
@@ -171,72 +171,6 @@
       }
     },
     {
-      "id": 4,
-      "type": "stat",
-      "title": "Budget em requisições",
-      "description": "O mesmo budget, contado em requisições. As permitidas são 0,1% de todas as que chegaram em 30 dias, então crescem com o tráfego.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 10,
-        "y": 1,
-        "w": 5,
-        "h": 6
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum_over_time(donation:erros:taxa_5m[30d]) * 30",
-          "legendFormat": "Erros",
-          "instant": true,
-          "range": false
-        },
-        {
-          "refId": "B",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum_over_time(donation:requisicoes:taxa_5m[30d]) * 30 * 0.001",
-          "legendFormat": "Permitidas",
-          "instant": true,
-          "range": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "locale",
-          "decimals": 0,
-          "noValue": "sem dados",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "text"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "colorMode": "none",
-        "graphMode": "none",
-        "textMode": "value_and_name",
-        "orientation": "horizontal",
-        "justifyMode": "auto",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        }
-      }
-    },
-    {
       "id": 5,
       "type": "timeseries",
       "title": "Burn rate nas últimas 24 h (limites: 14,4× em 1 h e 6× em 6 h)",
@@ -248,9 +182,9 @@
       "timeFrom": "24h",
       "hideTimeOverride": true,
       "gridPos": {
-        "x": 15,
+        "x": 12,
         "y": 1,
-        "w": 9,
+        "w": 12,
         "h": 6
       },
       "targets": [
@@ -362,7 +296,7 @@
     {
       "id": 6,
       "type": "timeseries",
-      "title": "Budget restante ao longo do tempo (aviso em 50%)",
+      "title": "Budget consumido ao longo do tempo (aviso em 50%, acaba em 100%)",
       "description": "Cada ponto olha para os 30 dias anteriores a ele.",
       "datasource": {
         "type": "prometheus",
@@ -381,8 +315,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "100 * (1 - sum_over_time(donation:erros:taxa_5m[30d]) / sum_over_time(donation:requisicoes:taxa_5m[30d]) / 0.001)",
-          "legendFormat": "Budget restante",
+          "expr": "100 * sum_over_time(donation:erros:taxa_5m[30d]) / sum_over_time(donation:requisicoes:taxa_5m[30d]) / 0.001",
+          "legendFormat": "Budget consumido",
           "instant": false,
           "range": true
         }
@@ -391,7 +325,6 @@
         "defaults": {
           "unit": "percent",
           "decimals": 0,
-          "max": 100,
           "noValue": "sem dados",
           "color": {
             "mode": "fixed",
@@ -402,10 +335,10 @@
             "fillOpacity": 10,
             "showPoints": "never",
             "spanNulls": true,
-            "axisSoftMin": 0,
             "thresholdsStyle": {
               "mode": "dashed"
-            }
+            },
+            "axisSoftMax": 100
           },
           "thresholds": {
             "mode": "absolute",
@@ -417,9 +350,14 @@
               {
                 "color": "#fbb315",
                 "value": 50
+              },
+              {
+                "color": "#dc3c3d",
+                "value": 100
               }
             ]
-          }
+          },
+          "min": 0
         },
         "overrides": []
       },
@@ -452,7 +390,7 @@
     {
       "id": 12,
       "type": "stat",
-      "title": "SLI dos 30 dias (meta: 99%)",
+      "title": "SLI medido em 30 dias (SLO: 99%)",
       "description": "Requisições a /donations respondidas em até 100 ms, entre todas as que chegaram ao serviço em 30 dias.",
       "datasource": {
         "type": "prometheus",
@@ -461,7 +399,7 @@
       "gridPos": {
         "x": 0,
         "y": 15,
-        "w": 5,
+        "w": 6,
         "h": 6
       },
       "targets": [
@@ -515,16 +453,16 @@
     {
       "id": 13,
       "type": "gauge",
-      "title": "Budget restante",
-      "description": "Quanto ainda dá para falhar em 30 dias. Amarelo abaixo de 50%, quando o alerta dispara. Vermelho quando acaba.",
+      "title": "Budget consumido",
+      "description": "Quanto já foi gasto do que dá para falhar em 30 dias. Amarelo a partir de 50%, quando o alerta dispara. Vermelho em 100%, quando acaba.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 5,
+        "x": 6,
         "y": 15,
-        "w": 5,
+        "w": 6,
         "h": 6
       },
       "targets": [
@@ -534,8 +472,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "100 * (1 - sum_over_time(donation:lentas:taxa_5m[30d]) / sum_over_time(donation:requisicoes:taxa_5m[30d]) / 0.01)",
-          "legendFormat": "Restante",
+          "expr": "100 * sum_over_time(donation:lentas:taxa_5m[30d]) / sum_over_time(donation:requisicoes:taxa_5m[30d]) / 0.01",
+          "legendFormat": "Consumido",
           "instant": true,
           "range": false
         }
@@ -551,16 +489,16 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "#dc3c3d",
+                "color": "#0aac23",
                 "value": null
               },
               {
                 "color": "#fbb315",
-                "value": 0.001
+                "value": 50
               },
               {
-                "color": "#0aac23",
-                "value": 50
+                "color": "#dc3c3d",
+                "value": 100
               }
             ]
           }
@@ -587,72 +525,6 @@
       }
     },
     {
-      "id": 14,
-      "type": "stat",
-      "title": "Budget em requisições",
-      "description": "O mesmo budget, contado em requisições. As permitidas são 1% de todas as que chegaram em 30 dias, então crescem com o tráfego.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 10,
-        "y": 15,
-        "w": 5,
-        "h": 6
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum_over_time(donation:lentas:taxa_5m[30d]) * 30",
-          "legendFormat": "Lentas",
-          "instant": true,
-          "range": false
-        },
-        {
-          "refId": "B",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum_over_time(donation:requisicoes:taxa_5m[30d]) * 30 * 0.01",
-          "legendFormat": "Permitidas",
-          "instant": true,
-          "range": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "locale",
-          "decimals": 0,
-          "noValue": "sem dados",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "text"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "colorMode": "none",
-        "graphMode": "none",
-        "textMode": "value_and_name",
-        "orientation": "horizontal",
-        "justifyMode": "auto",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        }
-      }
-    },
-    {
       "id": 15,
       "type": "timeseries",
       "title": "Burn rate nas últimas 24 h (limites: 14,4× em 1 h e 6× em 6 h)",
@@ -664,9 +536,9 @@
       "timeFrom": "24h",
       "hideTimeOverride": true,
       "gridPos": {
-        "x": 15,
+        "x": 12,
         "y": 15,
-        "w": 9,
+        "w": 12,
         "h": 6
       },
       "targets": [
@@ -778,7 +650,7 @@
     {
       "id": 16,
       "type": "timeseries",
-      "title": "Budget restante ao longo do tempo (aviso em 50%)",
+      "title": "Budget consumido ao longo do tempo (aviso em 50%, acaba em 100%)",
       "description": "Cada ponto olha para os 30 dias anteriores a ele.",
       "datasource": {
         "type": "prometheus",
@@ -797,8 +669,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "100 * (1 - sum_over_time(donation:lentas:taxa_5m[30d]) / sum_over_time(donation:requisicoes:taxa_5m[30d]) / 0.01)",
-          "legendFormat": "Budget restante",
+          "expr": "100 * sum_over_time(donation:lentas:taxa_5m[30d]) / sum_over_time(donation:requisicoes:taxa_5m[30d]) / 0.01",
+          "legendFormat": "Budget consumido",
           "instant": false,
           "range": true
         }
@@ -807,7 +679,6 @@
         "defaults": {
           "unit": "percent",
           "decimals": 0,
-          "max": 100,
           "noValue": "sem dados",
           "color": {
             "mode": "fixed",
@@ -818,10 +689,10 @@
             "fillOpacity": 10,
             "showPoints": "never",
             "spanNulls": true,
-            "axisSoftMin": 0,
             "thresholdsStyle": {
               "mode": "dashed"
-            }
+            },
+            "axisSoftMax": 100
           },
           "thresholds": {
             "mode": "absolute",
@@ -833,9 +704,14 @@
               {
                 "color": "#fbb315",
                 "value": 50
+              },
+              {
+                "color": "#dc3c3d",
+                "value": 100
               }
             ]
-          }
+          },
+          "min": 0
         },
         "overrides": []
       },
