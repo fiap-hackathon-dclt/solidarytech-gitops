@@ -1,0 +1,9 @@
+apiVersion: v2
+name: blackbox-exporter
+description: Sonda HTTP que chama o donation-service pela URL pública (ADR 0063)
+type: application
+version: 0.1.0
+dependencies:
+  - name: prometheus-blackbox-exporter
+    version: 12.1.1
+    repository: https://prometheus-community.github.io/helm-charts
