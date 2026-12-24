@@ -28,7 +28,8 @@ export const options = {
 
 export default function () {
   const sorteio = Math.random() * 100;
-  if (sorteio < 50) listarOngs();
+  if (sorteio < 40) listarOngs();
+  else if (sorteio < 50) cadastrarVoluntario();
   else if (sorteio < 70) verOng();
   else if (sorteio < 85) doar();
   else if (sorteio < 95) totaisPorCausa();
@@ -37,6 +38,16 @@ export default function () {
 
 function listarOngs() {
   conferir(http.get(`${BASE}/ngos`, PARAMS), 'GET /ngos', 200);
+}
+
+// Só o POST: a lista de voluntários é fechada, porque mostra nome e e-mail sem login.
+function cadastrarVoluntario() {
+  const corpo = JSON.stringify({
+    name: 'Tráfego sintético (k6)',
+    email: 'trafego-sintetico@example.com',
+    ngo_id: sortear(ONGS),
+  });
+  conferir(http.post(`${BASE}/volunteers`, corpo, PARAMS_JSON), 'POST /volunteers', 201);
 }
 
 function verOng() {

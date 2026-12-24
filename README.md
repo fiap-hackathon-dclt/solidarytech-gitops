@@ -17,7 +17,7 @@ platform/       charts de terceiros, cada um dentro de um chart "embrulho" com o
 
 | Peça do chart | O que faz |
 |---|---|
-| `Deployment`, `Service` e `Ingress` | O `Service` é `ClusterIP`. Com `ingress.enabled`, o serviço sai pelo ALB compartilhado em `https://api.solidarytech.vitaolabs.com.br`, só para IPs liberados ([ADRs 0051](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0051-exposicao-com-dominio-e-allowlist.md) e [0053](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0053-allowlist-em-prefix-list-liberada-por-script.md)) |
+| `Deployment`, `Service` e `Ingress` | O `Service` é `ClusterIP`. Com `ingress.enabled`, o serviço sai pelo ALB compartilhado em `https://api.solidarytech.vitaolabs.com.br`, só para IPs liberados ([ADRs 0051](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0051-exposicao-com-dominio-e-allowlist.md) e [0053](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0053-allowlist-em-prefix-list-liberada-por-script.md)). O `ingress.pathType` diz se sai o caminho e tudo abaixo dele (`Prefix`, o padrão) ou só ele (`Exact`) |
 | Encerramento do pod | Antes de encerrar, o pod continua atendendo por 15 s (`preStop`), para o ALB parar de mandar tráfego. Sem isso, cada deploy derrubava requisições ([desafio 0040](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/desafios/0040-deploy-derruba-requisicoes.md)) |
 | `ServiceAccount` | Anotada com a role IRSA do serviço, criada pela `infra` |
 | `ConfigMap` | Configuração que não é segredo (fila, tabela, região), como variável de ambiente. Mudou, os pods reiniciam |
@@ -31,7 +31,7 @@ Ordem do sync: segredo e configuração (onda 0) → migration (onda 1) → `Dep
 |---|---|---|---|---|---|
 | `ngo-service` | 8081 | 1 | `/ngos` | — | PostgreSQL `ngo_db` |
 | `donation-service` | 8082 | 2 (caminho crítico) | `/donations` | publica na fila de doações | PostgreSQL `donation_db` |
-| `volunteer-service` | 8083 | 1 | interno: guarda nome e e-mail | DynamoDB `SolidaryTechVolunteers` | — |
+| `volunteer-service` | 8083 | 1 | `/volunteers`, só o cadastro | DynamoDB `SolidaryTechVolunteers` | — |
 | `analytics-service` | 8084 | 1 | `/totais` | consome a fila; DynamoDB `SolidaryTechAnalytics` | — |
 
 Antes de chamar a API, libere o seu IP com o `scripts/liberar-ip.sh` do [`solidarytech-iac`](https://github.com/fiap-hackathon-dclt/solidarytech-iac#liberar-o-seu-ip):
@@ -41,7 +41,7 @@ curl -X POST https://api.solidarytech.vitaolabs.com.br/donations -H 'Content-Typ
   -d '{"ngo_id": 1, "amount": 50, "donor_name": "Teste"}'
 ```
 
-O `volunteer-service` só é alcançado por dentro do cluster ou por `kubectl port-forward -n solidarytech svc/volunteer-service 8083:8083`.
+Do `volunteer-service`, só o cadastro (`POST /volunteers`) é publicado ([ADR 0076](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0076-so-o-cadastro-de-voluntarios-e-publicado.md)). A lista (`GET /volunteers/{ngo_id}`) mostra nome e e-mail sem login, e por isso só é alcançada por dentro do cluster ou por `kubectl port-forward -n solidarytech svc/volunteer-service 8083:8083`.
 
 ## Observabilidade
 
@@ -85,9 +85,10 @@ O SLO precisa de tráfego para medir, e o ambiente não tem usuários. Um pod do
 
 | Rota | Parte do tráfego | Espera |
 |---|---|---|
-| `GET /ngos` | 50% | 200 |
+| `GET /ngos` | 40% | 200 |
 | `GET /ngos/{id}` | 20% | 200 |
 | `POST /donations` | 15% | 201 |
+| `POST /volunteers` | 10% | 201 |
 | `GET /totais/causas` | 10% | 200 |
 | `GET /donations` | 5% | 200 |
 
@@ -130,6 +131,7 @@ O workflow [`validate.yml`](.github/workflows/validate.yml) roda em todo PR e em
 |---|---|
 | `helm lint` e `helm template` de cada serviço, com o próprio values | Values sem campo obrigatório, como a `tag`, e erro no template |
 | kubeconform estrito, com os schemas do Kubernetes 1.37 e dos CRDs | Campo com erro de digitação, tipo errado e objeto sem schema conhecido |
+| Os caminhos que o Ingress do `volunteer-service` publica | Qualquer coisa além de `/volunteers`, exato: um erro no values abriria a lista, com nome e e-mail ([ADR 0076](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0076-so-o-cadastro-de-voluntarios-e-publicado.md)) |
 | `promtool test rules` nas regras e nos alertas do chart `slo`, com os dados simulados de `platform/observability/slo/tests/` | PromQL quebrado ou conta errada, que o kubeconform não lê: para ele, a expressão é só um texto. Quem muda uma regra atualiza o resultado esperado no mesmo PR |
 | Os alertas do `slo` carregados num Grafana vazio, na versão do chart | Arquivo que o Grafana recusa e alerta com identificador repetido. Não pega um tipo de comparação errado no molde, que só falha na hora de avaliar |
 | `jq` no JSON dos dashboards | Arquivo quebrado ou sem painéis. Não confere as consultas |

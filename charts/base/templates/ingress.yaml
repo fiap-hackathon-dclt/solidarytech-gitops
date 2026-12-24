@@ -24,7 +24,7 @@ spec:
         paths:
           {{- range .Values.ingress.paths }}
           - path: {{ . }}
-            pathType: Prefix
+            pathType: {{ $.Values.ingress.pathType }}
             backend:
               service:
                 name: {{ $.Release.Name }}
