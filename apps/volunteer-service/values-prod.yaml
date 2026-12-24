@@ -34,3 +34,10 @@ configMapData:
 serviceAccount:
   annotations:
     eks.amazonaws.com/role-arn: arn:aws:iam::762103020993:role/role-eks-solidarytech-volunteer-service
+
+# Só o cadastro sai pelo ALB: Exact deixa de fora /volunteers/{ngo_id}, que lista nome e e-mail sem login.
+ingress:
+  enabled: true
+  groupOrder: 60
+  paths: [/volunteers]
+  pathType: Exact

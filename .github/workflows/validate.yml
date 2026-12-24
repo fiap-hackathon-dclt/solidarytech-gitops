@@ -59,6 +59,15 @@ jobs:
             echo "::endgroup::"
           done
 
+      # Um erro no values publicaria a lista, que mostra nome e e-mail sem login (ADR 0076).
+      - name: Check that only the volunteer sign-up is public
+        run: |
+          set -euo pipefail
+          published=$(yq 'select(.kind == "Ingress") | .spec.rules[].http.paths[] | .path + " " + .pathType' \
+            "$RUNNER_TEMP/rendered/volunteer-service/volunteer-service.yaml")
+          echo "Publicado: $published"
+          test "$published" = "/volunteers Exact"
+
       # Charts embrulho de terceiros; o Collector também com o Datadog ligado (ADR 0044).
       - name: Lint and validate platform charts
         run: |

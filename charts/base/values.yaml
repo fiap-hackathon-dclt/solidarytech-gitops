@@ -69,6 +69,7 @@ ingress:
   host: api.solidarytech.vitaolabs.com.br
   groupOrder: 0
   paths: []
+  pathType: Prefix
   # Prefix list dos IPs liberados, criada no foundation; os IPs nunca entram no Git.
   allowlistPrefixList: pl-0291706d105e28caa
 
