@@ -85,9 +85,10 @@ O SLO precisa de tráfego para medir, e o ambiente não tem usuários. Um pod do
 
 | Rota | Parte do tráfego | Espera |
 |---|---|---|
-| `GET /ngos` | 50% | 200 |
+| `GET /ngos` | 40% | 200 |
 | `GET /ngos/{id}` | 20% | 200 |
 | `POST /donations` | 15% | 201 |
+| `POST /volunteers` | 10% | 201 |
 | `GET /totais/causas` | 10% | 200 |
 | `GET /donations` | 5% | 200 |
 
