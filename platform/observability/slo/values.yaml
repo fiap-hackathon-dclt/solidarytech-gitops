@@ -5,7 +5,7 @@ sli:
   # Precisa ser um bucket do histograma; em segundos.
   limiteLatencia: "0.1"
 
-# Os 7 alertas da ADR 0062. O molde que os transforma em regras do Grafana está em templates/alertas.yaml.
+# Os 8 alertas das ADRs 0062 e 0085. O molde que os transforma em regras do Grafana está em templates/alertas.yaml.
 # O papel é da ADR 0080: chamar pede ação na hora; informar é para ler depois.
 alertas:
   # Burn rate: o menor valor das duas janelas. Só passa do limite se as duas passarem.
@@ -58,12 +58,22 @@ alertas:
     acimaDe: 50
     resumo: A lentidão já consumiu {{ printf "%.0f" $values.A.Value }}% do budget de 30 dias.
 
-  # A sonda do Blackbox. Sem dado também dispara: sonda parada é ficar no escuro.
+  # As sondas do Blackbox. Sem dado também dispara: sonda parada é ficar no escuro.
+  # A do caminho olha só DNS, certificado, ALB e pod. Banco fora é do monitor de erros do Datadog (ADR 0085).
+  - uid: donation-sonda-caminho
+    titulo: "Sonda: o caminho até a doação caiu"
+    papel: chamar
+    consulta: probe_success{target="donation-caminho"}
+    abaixoDe: 1
+    por: 2m
+    semDados: Alerting
+    resumo: "A aplicação não responde pela URL pública há 2 min. Confira, nesta ordem: DNS, certificado, ALB e os pods do donation-service."
+  # A completa é o seguro: 15 min dão tempo de um alerta mais específico tocar antes.
   - uid: donation-sonda
     titulo: "Sonda: não dá para doar"
     papel: chamar
     consulta: probe_success{target="donation-health"}
     abaixoDe: 1
-    por: 2m
+    por: 15m
     semDados: Alerting
-    resumo: A sonda não consegue doar pela URL pública há 2 min. O serviço, o banco ou o caminho até eles está fora.
+    resumo: Ninguém consegue doar pela URL pública há 15 min. Se nenhum outro alerta tocou, confira se o Datadog está recebendo dados.
