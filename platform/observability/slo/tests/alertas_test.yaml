@@ -10,6 +10,7 @@ tests:
       - {series: 'http_server_request_duration_seconds_bucket{exported_job="solidarytech/donation-service",http_route="/donations",http_response_status_code="200",le="0.1"}', values: 0+6x720}
       - {series: 'http_server_request_duration_seconds_count{exported_job="solidarytech/donation-service",http_route="/donations",http_response_status_code="500"}', values: 0+1x5 5+0x714}
       - {series: 'probe_success{target="donation-health"}', values: 1x720}
+      - {series: 'probe_success{target="donation-caminho"}', values: 1x720}
     alert_rule_test: &nenhum
       - {eval_time: 6h, alertname: donation-erros-rapido}
       - {eval_time: 6h, alertname: donation-erros-lento}
@@ -18,6 +19,7 @@ tests:
       - {eval_time: 6h, alertname: donation-erros-budget}
       - {eval_time: 6h, alertname: donation-lentas-budget}
       - {eval_time: 6h, alertname: donation-sonda}
+      - {eval_time: 6h, alertname: donation-sonda-caminho}
 
   # 100 erros em 10 min, entre 5h20 e 5h30. Às 6h, só as janelas longas ainda enxergam o pico.
   - name: pico de erros dispara e para sozinho
@@ -60,12 +62,26 @@ tests:
       - {eval_time: 6h, alertname: donation-lentas-budget}
       - {eval_time: 6h, alertname: donation-erros-lento}
 
-  # Falha de 1 min aos 5 min, e falha de verdade a partir dos 10 min.
-  - name: sonda oscila e depois cai
+  # Falha de 1 min aos 5 min, e queda de verdade a partir dos 10 min. Sem caminho, as duas sondas falham juntas.
+  - name: caminho oscila e depois cai
     interval: 30s
     input_series:
-      - {series: 'probe_success{target="donation-health"}', values: 1x9 0x1 1x7 0x20}
+      - {series: 'probe_success{target="donation-caminho"}', values: 1x9 0x1 1x7 0x40}
+      - {series: 'probe_success{target="donation-health"}', values: 1x9 0x1 1x7 0x40}
     alert_rule_test:
-      - {eval_time: 6m, alertname: donation-sonda}
-      - {eval_time: 11m, alertname: donation-sonda}
-      - {eval_time: 13m, alertname: donation-sonda, exp_alerts: [{exp_labels: {target: donation-health}}]}
+      - {eval_time: 6m, alertname: donation-sonda-caminho}
+      - {eval_time: 11m, alertname: donation-sonda-caminho}
+      - {eval_time: 13m, alertname: donation-sonda-caminho, exp_alerts: [{exp_labels: {target: donation-caminho}}]}
+      - {eval_time: 24m, alertname: donation-sonda}
+      - {eval_time: 26m, alertname: donation-sonda, exp_alerts: [{exp_labels: {target: donation-health}}]}
+
+  # Banco fora a partir dos 5 min: a aplicação responde 503, e o caminho está bom.
+  - name: banco fora não acusa o caminho
+    interval: 30s
+    input_series:
+      - {series: 'probe_success{target="donation-caminho"}', values: 1x60}
+      - {series: 'probe_success{target="donation-health"}', values: 1x9 0x50}
+    alert_rule_test:
+      - {eval_time: 19m, alertname: donation-sonda}
+      - {eval_time: 22m, alertname: donation-sonda, exp_alerts: [{exp_labels: {target: donation-health}}]}
+      - {eval_time: 22m, alertname: donation-sonda-caminho}

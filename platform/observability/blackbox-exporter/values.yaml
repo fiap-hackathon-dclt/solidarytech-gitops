@@ -1,14 +1,30 @@
 prometheus-blackbox-exporter:
   fullnameOverride: blackbox-exporter
 
-  # Cria o objeto Probe: diz ao Prometheus o que pedir para a sonda chamar.
+  config:
+    modules:
+      # O caminho está bom se quem responde é a aplicação, mesmo com o banco fora. A página de erro do ALB não conta.
+      http_caminho:
+        prober: http
+        timeout: 5s
+        http:
+          preferred_ip_protocol: ip4
+          valid_status_codes: [200, 503]
+          fail_if_body_not_matches_regexp: ['"database"']
+
+  # Cria um objeto Probe por alvo: diz ao Prometheus o que pedir para a sonda chamar.
   probe:
     enabled: true
     targets:
+      # Dá para doar? Aceita só 2xx, em até 5 s (padrão do chart).
       - name: donation-health
         url: https://api.solidarytech.vitaolabs.com.br/donations/health
-        # Aceita só 2xx, em até 5 s (padrão do chart).
         module: http_2xx
+        interval: 30s
+      # O pedido chega à aplicação? O alerta desta toca em 2 min; o da outra, em 15 (ADR 0085).
+      - name: donation-caminho
+        url: https://api.solidarytech.vitaolabs.com.br/donations/health
+        module: http_caminho
         interval: 30s
 
   resources:
