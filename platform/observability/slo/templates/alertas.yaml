@@ -23,6 +23,11 @@ data:
             execErrState: Error
             labels:
               service: donation-service
+              {{- /* Com o papel errado, o alerta que chama iria para o destino de quem só informa. */}}
+              {{- if not (has .papel (list "chamar" "informar")) }}
+              {{- fail (printf "%s: o papel precisa ser chamar ou informar" .uid) }}
+              {{- end }}
+              papel: {{ .papel }}
               {{- with .slo }}
               slo: {{ . }}
               {{- end }}
