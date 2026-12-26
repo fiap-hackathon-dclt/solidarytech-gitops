@@ -30,6 +30,10 @@ kube-prometheus-stack:
     grafana.ini:
       server:
         root_url: https://grafana.solidarytech.vitaolabs.com.br
+      # O padrão do Grafana é o formato americano: 12/25 no lugar de 25/12.
+      date_formats:
+        interval_hour: DD/MM HH:mm
+        interval_day: DD/MM
     sidecar:
       # Carrega os alertas escritos em ConfigMaps com o rótulo grafana_alert (ADR 0062).
       alerts:

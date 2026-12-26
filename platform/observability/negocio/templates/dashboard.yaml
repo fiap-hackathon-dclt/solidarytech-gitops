@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: negocio-dashboard
+  labels:
+    # O sidecar do Grafana procura este rótulo e carrega o arquivo.
+    grafana_dashboard: "1"
+data:
+  negocio-doacoes.json: |
+    {{- .Files.Get "dashboards/negocio-doacoes.json" | nindent 4 }}
