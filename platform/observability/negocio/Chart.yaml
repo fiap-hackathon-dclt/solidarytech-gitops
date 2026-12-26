@@ -1,0 +1,5 @@
+apiVersion: v2
+name: negocio
+description: Dashboard de negócio como código, com a arrecadação das doações (ADR 0090)
+type: application
+version: 0.1.0

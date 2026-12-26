@@ -20,8 +20,16 @@ env:
   # A mesma versão das esteiras dos serviços (reusable-workflows).
   TRIVY_VERSION: v0.76.2
   # Schemas fixados por commit: o mesmo PR valida igual hoje e daqui a um mês.
-  K8S_SCHEMAS: "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/e62c03bd5a52fd34ff6ac28d083e2a300e0ae7c1/{{.NormalizedKubernetesVersion}}-standalone{{.StrictSuffix}}/{{.ResourceKind}}{{.KindSuffix}}.json"
-  CRD_SCHEMAS: "https://raw.githubusercontent.com/datreeio/CRDs-catalog/a156431e79b70bc42c4a280a90abc1d5f1045e69/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json"
+  # Um endereço só, escolhido pelo grupo: procurando em dois, o "não existe" do primeiro nunca entra no cache (desafio 0047).
+  SCHEMAS: >-
+    https://raw.githubusercontent.com/
+    {{- if eq .Group "argoproj.io" "external-secrets.io" "monitoring.coreos.com" -}}
+    datreeio/CRDs-catalog/a156431e79b70bc42c4a280a90abc1d5f1045e69/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}
+    {{- else -}}
+    yannh/kubernetes-json-schema/e62c03bd5a52fd34ff6ac28d083e2a300e0ae7c1/{{.NormalizedKubernetesVersion}}-standalone{{.StrictSuffix}}/{{.ResourceKind}}{{.KindSuffix}}
+    {{- end -}}
+    .json
+  SCHEMAS_CACHE: /tmp/schemas
 
 jobs:
   validate:
@@ -42,6 +50,14 @@ jobs:
           curl -sSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
             | tar -xz -C /usr/local/bin kubeconform
           kubeconform -v
+          mkdir -p "$SCHEMAS_CACHE"
+
+      # Com os schemas guardados, a validação não depende do site deles. A chave muda junto com a versão, que fica neste arquivo.
+      - name: Cache schemas
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.SCHEMAS_CACHE }}
+          key: schemas-${{ hashFiles('.github/workflows/validate.yml') }}
 
       # Cada serviço renderizado com o próprio values; o modo estrito pega campo com erro de digitação.
       - name: Lint and validate each service
@@ -55,7 +71,7 @@ jobs:
             helm template "$svc" charts/base -f "$values" \
               | tee "$RUNNER_TEMP/rendered/$svc/$svc.yaml" \
               | kubeconform -strict -summary -kubernetes-version "$KUBERNETES_VERSION" \
-                  -schema-location "$K8S_SCHEMAS" -schema-location "$CRD_SCHEMAS" -
+                  -cache "$SCHEMAS_CACHE" -schema-location "$SCHEMAS" -
             echo "::endgroup::"
           done
 
@@ -87,11 +103,11 @@ jobs:
             helm template "$name" "$chart" \
               | tee "$RUNNER_TEMP/rendered/$name/$name.yaml" \
               | kubeconform -strict -summary -kubernetes-version "$KUBERNETES_VERSION" \
-                  -schema-location "$K8S_SCHEMAS" -schema-location "$CRD_SCHEMAS" -
-            if grep -q '^datadog:' "$chart/values.yaml"; then
+                  -cache "$SCHEMAS_CACHE" -schema-location "$SCHEMAS" -
+            if grep -qs '^datadog:' "$chart/values.yaml"; then
               helm template "$name" "$chart" --set datadog.enabled=true \
                 | kubeconform -strict -summary -kubernetes-version "$KUBERNETES_VERSION" \
-                    -schema-location "$K8S_SCHEMAS" -schema-location "$CRD_SCHEMAS" -
+                    -cache "$SCHEMAS_CACHE" -schema-location "$SCHEMAS" -
             fi
             echo "::endgroup::"
           done
@@ -139,7 +155,7 @@ jobs:
       - name: Validate Applications
         run: |
           kubeconform -strict -summary -kubernetes-version "$KUBERNETES_VERSION" \
-            -schema-location "$K8S_SCHEMAS" -schema-location "$CRD_SCHEMAS" applications/
+            -cache "$SCHEMAS_CACHE" -schema-location "$SCHEMAS" applications/
 
       - name: Install Trivy
         uses: aquasecurity/setup-trivy@v0.3.1
