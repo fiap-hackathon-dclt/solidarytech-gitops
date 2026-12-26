@@ -140,7 +140,7 @@ O workflow [`validate.yml`](.github/workflows/validate.yml) roda em todo PR e em
 | kubeconform nas `applications/` | O mesmo, nas Applications do Argo CD |
 | Trivy `config` no que cada chart renderiza, **em modo relatório** | Configuração insegura: pod sem `securityContext`, root, sistema de arquivos com escrita, `hostPath`, RBAC amplo. **Não reprova**: a tabela por chart e por regra sai no resumo do job, e os JSONs ficam 30 dias como artefato `trivy-config`, no caminho `solidarytech-gitops/<chart>/<sha>/`, que é o mesmo das esteiras e está pronto para o DefectDojo ([ADR 0056](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0056-thanos-sem-disco-antes-do-slo.md)) |
 
-Os schemas vêm fixados por commit: um PR valida igual hoje e daqui a um mês. Um tipo de objeto sem schema reprova, então um CRD novo, como os do KEDA ou do Datadog, precisa ter schema no catálogo.
+Os schemas vêm fixados por commit: um PR valida igual hoje e daqui a um mês. Um tipo de objeto sem schema reprova, então um CRD novo, como os do KEDA ou do Datadog, precisa ter schema no catálogo e o grupo dele na lista do `SCHEMAS`, no `validate.yml`. Os schemas ficam em cache entre as execuções, e só são baixados de novo quando esse arquivo muda ([desafio 0047](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/desafios/0047-validacao-falha-no-download-dos-modelos.md)).
 
 Testado com erros injetados, e os quatro reprovaram: values sem `tag`, `refreshIntervall` no `ExternalSecret`, `replicaCount: "dois"` e `selfHeall` numa Application.
 
