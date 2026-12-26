@@ -14,11 +14,12 @@ export const options = {
   scenarios: {
     trafego: {
       executor: 'constant-arrival-rate',
-      rate: 1,
+      rate: 5,
       timeUnit: '1s',
       duration: '24h',
-      preAllocatedVUs: 2,
-      maxVUs: 10,
+      // 5 por segundo × 10 s de timeout = 50, mais folga. Criados na partida, para não perder chamadas.
+      preAllocatedVUs: 60,
+      maxVUs: 60,
     },
   },
   discardResponseBodies: true,
@@ -28,11 +29,11 @@ export const options = {
 
 export default function () {
   const sorteio = Math.random() * 100;
-  if (sorteio < 40) listarOngs();
-  else if (sorteio < 50) cadastrarVoluntario();
-  else if (sorteio < 70) verOng();
-  else if (sorteio < 85) doar();
-  else if (sorteio < 95) totaisPorCausa();
+  if (sorteio < 30) listarOngs();
+  else if (sorteio < 44) cadastrarVoluntario();
+  else if (sorteio < 58) verOng();
+  else if (sorteio < 72) doar();
+  else if (sorteio < 86) totaisPorCausa();
   else listarDoacoes();
 }
 

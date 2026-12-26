@@ -81,18 +81,18 @@ kubectl port-forward -n observability svc/kube-prometheus-stack-prometheus 9090:
 
 ## Tráfego sintético
 
-O SLO precisa de tráfego para medir, e o ambiente não tem usuários. Um pod do k6, em `platform/trafego-sintetico`, chama a API a 1 req/s pela URL pública. Ele passa pelo DNS, pela allowlist, pelo TLS e pelo ALB, como um usuário de fora ([ADR 0055](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0055-trafego-sintetico-com-k6-num-pod-no-cluster.md)).
+O SLO precisa de tráfego para medir, e o ambiente não tem usuários. Um pod do k6, em `platform/trafego-sintetico`, chama a API a 5 req/s pela URL pública. Ele passa pelo DNS, pela allowlist, pelo TLS e pelo ALB, como um usuário de fora ([ADR 0055](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0055-trafego-sintetico-com-k6-num-pod-no-cluster.md)). Com essa taxa, cada rota passa do mínimo que o Watchdog do Datadog acompanha ([ADR 0088](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0088-trafego-sintetico-sobe-para-5-por-segundo.md)).
 
 | Rota | Parte do tráfego | Espera |
 |---|---|---|
-| `GET /ngos` | 40% | 200 |
-| `GET /ngos/{id}` | 20% | 200 |
-| `POST /donations` | 15% | 201 |
-| `POST /volunteers` | 10% | 201 |
-| `GET /totais/causas` | 10% | 200 |
-| `GET /donations` | 5% | 200 |
+| `GET /ngos` | 30% | 200 |
+| `GET /ngos/{id}` | 14% | 200 |
+| `POST /donations` | 14% | 201 |
+| `POST /volunteers` | 14% | 201 |
+| `GET /totais/causas` | 14% | 200 |
+| `GET /donations` | 14% | 200 |
 
-- **Taxa fixa:** o k6 inicia uma requisição por segundo, responda a API rápido ou devagar. Uma lentidão aparece no SLI, em vez de reduzir o ritmo
+- **Taxa fixa:** o k6 inicia cinco requisições por segundo, responda a API rápido ou devagar. Uma lentidão aparece no SLI, em vez de reduzir o ritmo
 - **Saída pelo NAT:** o IP do NAT entra na allowlist pelo `infra` do [`solidarytech-iac`](https://github.com/fiap-hackathon-dclt/solidarytech-iac). Sem ele, o pod só recebe timeout
 - **Ligar e desligar:** `replicas` no `values.yaml`, 1 ou 0, por PR
 - **Mudar o script:** um PR no `trafego.js`; o Reloader reinicia o pod
