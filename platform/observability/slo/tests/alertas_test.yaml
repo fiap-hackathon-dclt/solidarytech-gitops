@@ -66,12 +66,13 @@ tests:
   - name: caminho oscila e depois cai
     interval: 30s
     input_series:
+      - {series: 'kube_ingress_created{namespace="solidarytech",ingress="donation-service"}', values: -3600x60}
       - {series: 'probe_success{target="donation-caminho"}', values: 1x9 0x1 1x7 0x40}
       - {series: 'probe_success{target="donation-health"}', values: 1x9 0x1 1x7 0x40}
     alert_rule_test:
       - {eval_time: 6m, alertname: donation-sonda-caminho}
       - {eval_time: 11m, alertname: donation-sonda-caminho}
-      - {eval_time: 13m, alertname: donation-sonda-caminho, exp_alerts: [{exp_labels: {target: donation-caminho}}]}
+      - {eval_time: 13m, alertname: donation-sonda-caminho, exp_alerts: [{}]}
       - {eval_time: 24m, alertname: donation-sonda}
       - {eval_time: 26m, alertname: donation-sonda, exp_alerts: [{exp_labels: {target: donation-health}}]}
 
@@ -85,3 +86,45 @@ tests:
       - {eval_time: 19m, alertname: donation-sonda}
       - {eval_time: 22m, alertname: donation-sonda, exp_alerts: [{exp_labels: {target: donation-health}}]}
       - {eval_time: 22m, alertname: donation-sonda-caminho}
+
+  # A primeira queda de 25/12: o endereço foi pedido 90 s antes da primeira leitura, e a sonda falhou por 4 min.
+  - name: a subida não toca
+    interval: 30s
+    input_series:
+      - {series: 'kube_ingress_created{namespace="solidarytech",ingress="donation-service"}', values: -90x60}
+      - {series: 'probe_success{target="donation-caminho"}', values: 0x7 1x51}
+      - {series: 'probe_success{target="donation-health"}', values: 0x7 1x51}
+    alert_rule_test:
+      - {eval_time: 3m, alertname: donation-sonda-caminho}
+      - {eval_time: 4m, alertname: donation-sonda-caminho}
+      - {eval_time: 4m, alertname: donation-sonda}
+
+  # A do caminho toca quando a carência acaba, e a completa, que não tem carência, aos 15 min.
+  - name: o caminho que nunca sobe toca
+    interval: 30s
+    input_series:
+      - {series: 'kube_ingress_created{namespace="solidarytech",ingress="donation-service"}', values: 0x60}
+      - {series: 'probe_success{target="donation-caminho"}', values: 0x60}
+      - {series: 'probe_success{target="donation-health"}', values: 0x60}
+    alert_rule_test:
+      - {eval_time: 11m, alertname: donation-sonda-caminho}
+      - {eval_time: 13m, alertname: donation-sonda-caminho, exp_alerts: [{}]}
+      - {eval_time: 14m, alertname: donation-sonda}
+      - {eval_time: 16m, alertname: donation-sonda, exp_alerts: [{exp_labels: {target: donation-health}}]}
+
+  # Sem a idade do endereço não há carência: na dúvida, toca.
+  - name: a carência depende de saber a idade do endereço
+    interval: 30s
+    input_series:
+      - {series: 'probe_success{target="donation-caminho"}', values: 0x20}
+    alert_rule_test:
+      - {eval_time: 3m, alertname: donation-sonda-caminho, exp_alerts: [{}]}
+
+  - name: a sonda que para de medir também toca
+    interval: 30s
+    input_series:
+      - {series: 'kube_ingress_created{namespace="solidarytech",ingress="donation-service"}', values: -3600x60}
+      - {series: 'probe_success{target="donation-caminho"}', values: 1x9 _x50}
+    alert_rule_test:
+      - {eval_time: 5m, alertname: donation-sonda-caminho}
+      - {eval_time: 13m, alertname: donation-sonda-caminho, exp_alerts: [{}]}

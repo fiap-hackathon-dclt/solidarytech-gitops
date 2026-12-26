@@ -60,10 +60,13 @@ alertas:
 
   # As sondas do Blackbox. Sem dado também dispara: sonda parada é ficar no escuro.
   # A do caminho olha só DNS, certificado, ALB e pod. Banco fora é do monitor de erros do Datadog (ADR 0085).
+  # Nos 10 min depois de o endereço ser pedido, ela vale 1: o ambiente ainda está subindo (ADR 0086).
   - uid: donation-sonda-caminho
     titulo: "Sonda: o caminho até a doação caiu"
     papel: chamar
-    consulta: probe_success{target="donation-caminho"}
+    consulta: >-
+      max(probe_success{target="donation-caminho"}
+      or (time() - kube_ingress_created{namespace="solidarytech", ingress="donation-service"} < bool 600))
     abaixoDe: 1
     por: 2m
     semDados: Alerting
