@@ -9,6 +9,12 @@ kube-prometheus-stack:
       existingSecret: grafana-admin
       userKey: admin-user
       passwordKey: admin-password
+    # O destino dos alertas lê o endereço daqui (alerting/notificacoes.yaml).
+    envValueFrom:
+      SLACK_WEBHOOK_URL:
+        secretKeyRef:
+          name: grafana-slack
+          key: url
     service:
       type: ClusterIP
     # Exposto no ALB compartilhado, só para IPs liberados (ADRs 0051 e 0053).

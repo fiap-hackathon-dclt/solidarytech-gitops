@@ -1,0 +1,21 @@
+apiVersion: 1
+contactPoints:
+  - orgId: 1
+    name: slack
+    receivers:
+      - uid: slack-alertas
+        type: slack
+        settings:
+          url: $SLACK_WEBHOOK_URL
+          # O começo do título é igual ao do Datadog: os dois caem no mesmo canal.
+          title: '{{ if eq .Status "firing" }}[Triggered]{{ else }}[Recovered]{{ end }} [prod] {{ .CommonLabels.alertname }}'
+          text: '{{ if eq .Status "firing" }}{{ range .Alerts.Firing }}{{ .Annotations.summary }}{{ end }}{{ else }}Voltou ao normal.{{ end }}'
+policies:
+  - orgId: 1
+    receiver: slack
+    group_by: [grafana_folder, alertname]
+    routes:
+      # SLO avisa uma vez por subida, e não a cada 4 h (ADR 0087).
+      - receiver: slack
+        object_matchers: [[papel, "=", informar]]
+        repeat_interval: 24h
