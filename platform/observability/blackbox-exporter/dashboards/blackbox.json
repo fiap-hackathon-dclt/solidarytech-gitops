@@ -566,7 +566,7 @@
       "id": 9,
       "type": "stat",
       "title": "Certificado vence em",
-      "description": "Dias até o certificado TLS vencer. Amarelo abaixo de 30 dias, vermelho abaixo de 14.",
+      "description": "Dias até o certificado TLS vencer. Amarelo abaixo de 30 dias, vermelho abaixo de 14. O traço é um endereço sem HTTPS, ou uma sonda que falhou.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -592,7 +592,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "noValue": "sem dados",
+          "noValue": "—",
           "unit": "suffix: dias",
           "decimals": 0,
           "color": {
@@ -602,8 +602,12 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "#dc3c3d",
+                "color": "text",
                 "value": null
+              },
+              {
+                "color": "#dc3c3d",
+                "value": -36500
               },
               {
                 "color": "#fbb315",

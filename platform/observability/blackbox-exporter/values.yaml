@@ -26,6 +26,23 @@ prometheus-blackbox-exporter:
         url: https://api.solidarytech.vitaolabs.com.br/donations/health
         module: http_caminho
         interval: 30s
+      # O serviço está de pé? Por dentro do cluster, sem DNS público nem ALB. Só vão para o dashboard: não têm alerta.
+      - name: ngo-service
+        url: http://ngo-service.solidarytech.svc.cluster.local:8081/health
+        module: http_2xx
+        interval: 30s
+      - name: donation-service
+        url: http://donation-service.solidarytech.svc.cluster.local:8082/health
+        module: http_2xx
+        interval: 30s
+      - name: volunteer-service
+        url: http://volunteer-service.solidarytech.svc.cluster.local:8083/health
+        module: http_2xx
+        interval: 30s
+      - name: analytics-service
+        url: http://analytics-service.solidarytech.svc.cluster.local:8084/health
+        module: http_2xx
+        interval: 30s
 
   resources:
     requests:
