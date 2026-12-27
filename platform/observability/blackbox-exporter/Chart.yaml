@@ -1,6 +1,6 @@
 apiVersion: v2
 name: blackbox-exporter
-description: Sonda HTTP que chama o donation-service pela URL pública (ADR 0063)
+description: Sonda HTTP que chama o donation-service pela URL pública (ADR 0063), e o dashboard dela
 type: application
 version: 0.1.0
 dependencies:
