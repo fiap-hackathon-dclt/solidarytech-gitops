@@ -128,8 +128,8 @@ jobs:
             | jq -f platform/observability/slo/tests/alertas.jq > "$dir/alertas.yaml"
           promtool test rules "$dir"/*_test.yaml
 
-      # Um arquivo inválido deixaria o Grafana sem alertas na manhã seguinte, sem aviso (desafio 0039).
-      - name: Load Grafana alerts
+      # Um arquivo inválido deixaria o Grafana fora do ar na manhã seguinte, sem aviso (desafio 0039).
+      - name: Load Grafana alerts and contact points
         run: |
           set -euo pipefail
           image=$(yq 'select(.kind == "Deployment" and .metadata.name == "kube-prometheus-stack-grafana")
@@ -137,9 +137,15 @@ jobs:
             "$RUNNER_TEMP/rendered/kube-prometheus-stack/kube-prometheus-stack.yaml")
           dir=$(mktemp -d)
           yq 'select(.metadata.name == "slo-alertas") | .data[]' "$RUNNER_TEMP/rendered/slo/slo.yaml" > "$dir/alertas.yaml"
+          yq 'select(.metadata.name == "grafana-notificacoes") | .data[]' \
+            "$RUNNER_TEMP/rendered/kube-prometheus-stack/kube-prometheus-stack.yaml" > "$dir/notificacoes.yaml"
+          # Sem o continue, uma SEV1 pararia no aiops: Slack mudo e celular sem tocar.
+          yq -e '.policies[].routes[] | select(.receiver == "aiops") | .continue == true' "$dir/notificacoes.yaml" \
+            || { echo "::error::a rota do aiops precisa de continue: true"; exit 1; }
           # O Grafana roda sem root e precisa ler a pasta.
           chmod -R a+rX "$dir"
           docker run -d --name grafana -p 127.0.0.1:3000:3000 \
+            -e SLACK_WEBHOOK_URL=http://127.0.0.1 -e PAGERDUTY_KEY=teste \
             -v "$dir:/etc/grafana/provisioning/alerting:ro" "$image"
           curl -fsS -o /dev/null --retry 30 --retry-delay 2 --retry-all-errors http://127.0.0.1:3000/api/health \
             || { docker logs grafana; exit 1; }
@@ -147,6 +153,12 @@ jobs:
           expected=$(yq '.alertas | length' platform/observability/slo/values.yaml)
           echo "Alertas no values: $expected. Carregados no Grafana: $loaded."
           test "$loaded" = "$expected"
+          contact_points=$(curl -fsS -u admin:admin http://127.0.0.1:3000/api/v1/provisioning/contact-points \
+            | jq -r '[.[].name] | sort | join(" ")')
+          echo "Destinos: $contact_points."
+          test "$contact_points" = "aiops pagerduty slack"
+          # Ligado, ele tentaria mandar os alertas.
+          docker rm -f grafana
 
       # Para o kubeconform, o JSON do dashboard é só texto dentro do ConfigMap.
       - name: Check dashboards

@@ -9,6 +9,13 @@ kube-prometheus-stack:
       existingSecret: grafana-admin
       userKey: admin-user
       passwordKey: admin-password
+    # Só publica no tópico dos alertas graves, que acorda o aiops-service (ADR 0100).
+    serviceAccount:
+      annotations:
+        eks.amazonaws.com/role-arn: arn:aws:iam::762103020993:role/role-eks-solidarytech-grafana
+    # A credencial só chega quando o pod nasce: repetida aqui, a troca da role reinicia o pod.
+    podAnnotations:
+      eks.amazonaws.com/role-arn: arn:aws:iam::762103020993:role/role-eks-solidarytech-grafana
     # O destino dos alertas lê o endereço daqui (alerting/notificacoes.yaml).
     envValueFrom:
       SLACK_WEBHOOK_URL:
