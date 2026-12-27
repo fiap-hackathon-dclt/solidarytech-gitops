@@ -28,6 +28,7 @@ data:
               {{- fail (printf "%s: o papel precisa ser chamar ou informar" .uid) }}
               {{- end }}
               papel: {{ .papel }}
+              nivel: {{ required (printf "%s: falta o nível" .uid) .nivel }}
               {{- with .slo }}
               slo: {{ . }}
               {{- end }}

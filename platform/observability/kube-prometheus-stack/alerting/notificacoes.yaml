@@ -9,12 +9,30 @@ contactPoints:
           url: $SLACK_WEBHOOK_URL
           # O começo do título é igual ao do Datadog: os dois caem no mesmo canal.
           title: '{{ if eq .Status "firing" }}[Triggered]{{ else }}[Recovered]{{ end }} [prod] {{ .CommonLabels.alertname }}'
-          text: '{{ if eq .Status "firing" }}{{ range .Alerts.Firing }}{{ .Annotations.summary }}{{ end }}{{ else }}Voltou ao normal.{{ end }}'
+          text: '{{ if eq .Status "firing" }}{{ range .Alerts.Firing }}{{ .Labels.nivel }} · {{ .Annotations.summary }}{{ end }}{{ else }}Voltou ao normal.{{ end }}'
+  - orgId: 1
+    name: pagerduty
+    receivers:
+      - uid: pagerduty-plantao
+        type: pagerduty
+        settings:
+          integrationKey: $PAGERDUTY_KEY
+          severity: critical
+          summary: '{{ .CommonLabels.nivel }} · [Triggered] [prod]{{ range .Alerts.Firing }} {{ .Labels.alertname }}{{ end }}'
+          details:
+            mensagem: '{{ range .Alerts.Firing }}{{ .Annotations.summary }} {{ end }}'
 policies:
   - orgId: 1
     receiver: slack
     group_by: [grafana_folder, alertname]
     routes:
+      # As sondas abrem incidente no PagerDuty, as duas no mesmo (ADR 0085), e seguem para o Slack.
+      - receiver: pagerduty
+        object_matchers: [[papel, "=", chamar]]
+        group_by: [grafana_folder, papel]
+        continue: true
+      - receiver: slack
+        object_matchers: [[papel, "=", chamar]]
       # SLO avisa uma vez por subida, e não a cada 4 h (ADR 0087).
       - receiver: slack
         object_matchers: [[papel, "=", informar]]
