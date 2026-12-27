@@ -23,7 +23,7 @@ env:
   # Um endereço só, escolhido pelo grupo: procurando em dois, o "não existe" do primeiro nunca entra no cache (desafio 0047).
   SCHEMAS: >-
     https://raw.githubusercontent.com/
-    {{- if eq .Group "argoproj.io" "external-secrets.io" "monitoring.coreos.com" -}}
+    {{- if eq .Group "argoproj.io" "external-secrets.io" "monitoring.coreos.com" "keda.sh" -}}
     datreeio/CRDs-catalog/a156431e79b70bc42c4a280a90abc1d5f1045e69/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}
     {{- else -}}
     yannh/kubernetes-json-schema/e62c03bd5a52fd34ff6ac28d083e2a300e0ae7c1/{{.NormalizedKubernetesVersion}}-standalone{{.StrictSuffix}}/{{.ResourceKind}}{{.KindSuffix}}

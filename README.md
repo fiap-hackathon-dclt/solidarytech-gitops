@@ -24,6 +24,8 @@ platform/       charts de terceiros, cada um dentro de um chart "embrulho" com o
 | `ExternalSecret` | A `DATABASE_URL`, lida do Secrets Manager pelo `ClusterSecretStore` da `addons` |
 | `Job` de migration | Cria as tabelas antes do `Deployment`. Roda a cada sync, então o SQL tem de ser idempotente |
 | Telemetria (`otel`) | Variáveis `OTEL_*` no container: o nome do serviço (o do release), a versão (a tag da imagem), o ambiente e o endereço do Collector. Desligada por padrão e ligada no values de cada serviço ([ADR 0046](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0046-instrumentacao-dos-servicos.md)) |
+| `ScaledJob` | No lugar do `Deployment` e do `Service`, para quem trabalha e termina, como o `aiops-service`. O KEDA olha a fila a cada 30 s e cria um pod por mensagem; sem mensagem, não há pod. Desligado por padrão. Quem o liga põe `deployment.enabled` e `service.enabled` em `false` ([ADR 0100](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0100-o-alerta-acorda-a-ia-por-sns-sqs-e-keda.md)) |
+| `Role` e `RoleBinding` (`rbac`) | Leitura da API do Kubernetes, só no namespace e nos objetos que o values pedir. Desligada por padrão |
 
 Ordem do sync: segredo e configuração (onda 0) → migration (onda 1) → `Deployment` (onda 2).
 
@@ -33,6 +35,18 @@ Ordem do sync: segredo e configuração (onda 0) → migration (onda 1) → `Dep
 | `donation-service` | 8082 | 2 (caminho crítico) | `/donations` | publica na fila de doações | PostgreSQL `donation_db` |
 | `volunteer-service` | 8083 | 1 | `/volunteers`, só o cadastro | DynamoDB `SolidaryTechVolunteers` | — |
 | `analytics-service` | 8084 | 1 | `/totais` | consome a fila; DynamoDB `SolidaryTechAnalytics` | — |
+| `aiops-service` | — | nenhuma; um pod por alerta | — | consome a fila de alertas; DynamoDB `SolidaryTechAIOps` | — |
+
+O `aiops-service` recebe um alerta grave, junta os fatos e os manda no Slack ([ADR 0098](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0098-auxiliar-de-diagnostico-com-ia-para-sev1-e-sev2.md)). Ele fica no namespace `aiops`, e no Argo CD aparece **sem nenhum pod**: é o normal dele. Três cuidados:
+
+- **O `activeDeadlineSeconds` (480) tem de ser menor que os 600 s em que a fila esconde a mensagem.** Se for maior, dois pods analisam o mesmo alerta. Os 600 s ficam no `solidarytech-iac`, em `infra/aiops.tf`
+- **Quem tenta de novo é a fila, não o Job.** A mensagem reaparece 10 min depois de lida, e na terceira falha vai para a fila `solidarytech-aiops-alerts-dlq`
+- **O log fica só no pod.** Ficam guardados os 5 últimos Jobs que deram certo e os 5 últimos que falharam
+
+```bash
+kubectl get scaledjob,jobs,pods -n aiops
+kubectl logs -n aiops -l app.kubernetes.io/name=aiops-service --tail=50
+```
 
 Antes de chamar a API, libere o seu IP com o `scripts/liberar-ip.sh` do [`solidarytech-iac`](https://github.com/fiap-hackathon-dclt/solidarytech-iac#liberar-o-seu-ip):
 
@@ -142,7 +156,7 @@ O workflow [`validate.yml`](.github/workflows/validate.yml) roda em todo PR e em
 | kubeconform nas `applications/` | O mesmo, nas Applications do Argo CD |
 | Trivy `config` no que cada chart renderiza, **em modo relatório** | Configuração insegura: pod sem `securityContext`, root, sistema de arquivos com escrita, `hostPath`, RBAC amplo. **Não reprova**: a tabela por chart e por regra sai no resumo do job, e os JSONs ficam 30 dias como artefato `trivy-config`, no caminho `solidarytech-gitops/<chart>/<sha>/`, que é o mesmo das esteiras e está pronto para o DefectDojo ([ADR 0056](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0056-thanos-sem-disco-antes-do-slo.md)) |
 
-Os schemas vêm fixados por commit: um PR valida igual hoje e daqui a um mês. Um tipo de objeto sem schema reprova, então um CRD novo, como os do KEDA ou do Datadog, precisa ter schema no catálogo e o grupo dele na lista do `SCHEMAS`, no `validate.yml`. Os schemas ficam em cache entre as execuções, e só são baixados de novo quando esse arquivo muda ([desafio 0047](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/desafios/0047-validacao-falha-no-download-dos-modelos.md)).
+Os schemas vêm fixados por commit: um PR valida igual hoje e daqui a um mês. Um tipo de objeto sem schema reprova, então um CRD novo, como os do Datadog, precisa ter schema no catálogo e o grupo dele na lista do `SCHEMAS`, no `validate.yml`. Os schemas ficam em cache entre as execuções, e só são baixados de novo quando esse arquivo muda ([desafio 0047](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/desafios/0047-validacao-falha-no-download-dos-modelos.md)).
 
 Testado com erros injetados, e os quatro reprovaram: values sem `tag`, `refreshIntervall` no `ExternalSecret`, `replicaCount: "dois"` e `selfHeall` numa Application.
 
@@ -167,4 +181,4 @@ Requests e limits não são chutados: partem de um valor inicial conservador, s�
 
 ## Estado
 
-Os quatro serviços, com os PRs validados e o CD automático. A primeira tag de cada um foi gravada à mão ([ADR 0034](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0034-gitops-servicos-no-cluster.md)); desde o commit `dd819a1` dos microsserviços, quem grava é o CD.
+Os quatro serviços da plataforma, com os PRs validados e o CD automático. O `aiops-service` ainda recebe a tag por PR. A primeira tag de cada um foi gravada à mão ([ADR 0034](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0034-gitops-servicos-no-cluster.md)); desde o commit `dd819a1` dos microsserviços, quem grava é o CD.

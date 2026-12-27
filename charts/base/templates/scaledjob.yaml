@@ -1,0 +1,82 @@
+{{- if .Values.scaledJob.enabled }}
+# Quem lê o tamanho da fila é o KEDA, com a role dele.
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: {{ .Release.Name }}
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "solidarytech-base.labels" . | nindent 4 }}
+spec:
+  podIdentity:
+    provider: aws
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledJob
+metadata:
+  name: {{ .Release.Name }}
+  namespace: {{ .Values.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+  labels:
+    {{- include "solidarytech-base.labels" . | nindent 4 }}
+spec:
+  pollingInterval: {{ .Values.scaledJob.pollingInterval }}
+  maxReplicaCount: {{ .Values.scaledJob.maxReplicaCount }}
+  successfulJobsHistoryLimit: {{ .Values.scaledJob.historyLimit }}
+  failedJobsHistoryLimit: {{ .Values.scaledJob.historyLimit }}
+  # Uma versão nova não derruba quem já está trabalhando.
+  rollout:
+    strategy: gradual
+  # Par do scaleOnInFlight: só conta mensagem que ninguém pegou.
+  scalingStrategy:
+    strategy: accurate
+  jobTargetRef:
+    # Quem tenta de novo é a fila, que desiste na terceira vez.
+    backoffLimit: 0
+    # Menor que o tempo em que a fila esconde a mensagem: dois pods nunca pegam a mesma.
+    activeDeadlineSeconds: {{ .Values.scaledJob.activeDeadlineSeconds }}
+    template:
+      metadata:
+        labels:
+          {{- include "solidarytech-base.labels" . | nindent 10 }}
+          app.kubernetes.io/version: {{ .Values.image.tag | quote }}
+      spec:
+        restartPolicy: Never
+        serviceAccountName: {{ include "solidarytech-base.serviceAccountName" . }}
+        securityContext:
+          runAsNonRoot: true
+          seccompProfile:
+            type: RuntimeDefault
+        containers:
+          - name: {{ .Release.Name }}
+            image: "{{ required "image.repository é obrigatório" .Values.image.repository }}:{{ required "image.tag é obrigatório" .Values.image.tag }}"
+            imagePullPolicy: {{ .Values.image.pullPolicy }}
+            {{- if or .Values.configMapData .Values.externalSecret.enabled }}
+            envFrom:
+              {{- if .Values.configMapData }}
+              - configMapRef:
+                  name: {{ .Release.Name }}-config
+              {{- end }}
+              {{- if .Values.externalSecret.enabled }}
+              - secretRef:
+                  name: {{ include "solidarytech-base.secretName" . }}
+              {{- end }}
+            {{- end }}
+            resources:
+              {{- toYaml .Values.resources | nindent 14 }}
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+  triggers:
+    - type: aws-sqs-queue
+      authenticationRef:
+        name: {{ .Release.Name }}
+      metadata:
+        queueURL: {{ required "scaledJob.queueURL é obrigatório" .Values.scaledJob.queueURL | quote }}
+        awsRegion: {{ .Values.scaledJob.awsRegion | quote }}
+        queueLength: "1"
+        scaleOnInFlight: "false"
+{{- end }}
