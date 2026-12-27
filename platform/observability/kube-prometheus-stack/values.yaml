@@ -15,6 +15,10 @@ kube-prometheus-stack:
         secretKeyRef:
           name: grafana-slack
           key: url
+      PAGERDUTY_KEY:
+        secretKeyRef:
+          name: grafana-pagerduty
+          key: key
     service:
       type: ClusterIP
     # Exposto no ALB compartilhado, só para IPs liberados (ADRs 0051 e 0053).

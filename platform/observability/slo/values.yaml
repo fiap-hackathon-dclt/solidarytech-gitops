@@ -7,12 +7,14 @@ sli:
 
 # Os 8 alertas das ADRs 0062 e 0085. O molde que os transforma em regras do Grafana está em templates/alertas.yaml.
 # O papel é da ADR 0080: chamar pede ação na hora; informar é para ler depois.
+# O nível é da ADR 0084 e abre o texto da mensagem.
 alertas:
   # Burn rate: o menor valor das duas janelas. Só passa do limite se as duas passarem.
   - uid: donation-erros-rapido
     titulo: "Erros: budget acabando rápido"
     slo: disponibilidade
     papel: informar
+    nivel: SEV4
     consulta: min({__name__=~"donation:erros:razao_(1h|5m)"}) / 0.001
     acimaDe: 14.4
     resumo: Os erros gastam o budget {{ printf "%.1f" $values.A.Value }}× mais rápido que o permitido, na última hora e nos últimos 5 min.
@@ -20,6 +22,7 @@ alertas:
     titulo: "Erros: budget vazando"
     slo: disponibilidade
     papel: informar
+    nivel: SEV4
     consulta: min({__name__=~"donation:erros:razao_(6h|30m)"}) / 0.001
     acimaDe: 6
     resumo: Os erros gastam o budget {{ printf "%.1f" $values.A.Value }}× mais rápido que o permitido, nas últimas 6 h e nos últimos 30 min.
@@ -27,6 +30,7 @@ alertas:
     titulo: "Lentidão: budget acabando rápido"
     slo: latencia
     papel: informar
+    nivel: SEV4
     consulta: min({__name__=~"donation:lentas:razao_(1h|5m)"}) / 0.01
     acimaDe: 14.4
     resumo: A lentidão gasta o budget {{ printf "%.1f" $values.A.Value }}× mais rápido que o permitido, na última hora e nos últimos 5 min.
@@ -34,6 +38,7 @@ alertas:
     titulo: "Lentidão: budget vazando"
     slo: latencia
     papel: informar
+    nivel: SEV4
     consulta: min({__name__=~"donation:lentas:razao_(6h|30m)"}) / 0.01
     acimaDe: 6
     resumo: A lentidão gasta o budget {{ printf "%.1f" $values.A.Value }}× mais rápido que o permitido, nas últimas 6 h e nos últimos 30 min.
@@ -43,6 +48,7 @@ alertas:
     titulo: "Erros: metade do budget do mês consumida"
     slo: disponibilidade
     papel: informar
+    nivel: SEV4
     consulta: >-
       100 * sum_over_time(donation:erros:taxa_5m[30d]) / sum_over_time(donation:requisicoes:taxa_5m[30d]) / 0.001
       and sum_over_time(donation:requisicoes:taxa_5m[30d]) * 30 > 10000
@@ -52,6 +58,7 @@ alertas:
     titulo: "Lentidão: metade do budget do mês consumida"
     slo: latencia
     papel: informar
+    nivel: SEV4
     consulta: >-
       100 * sum_over_time(donation:lentas:taxa_5m[30d]) / sum_over_time(donation:requisicoes:taxa_5m[30d]) / 0.01
       and sum_over_time(donation:requisicoes:taxa_5m[30d]) * 30 > 10000
@@ -64,6 +71,7 @@ alertas:
   - uid: donation-sonda-caminho
     titulo: "Sonda: o caminho até a doação caiu"
     papel: chamar
+    nivel: SEV1
     consulta: >-
       max(probe_success{target="donation-caminho"}
       or (time() - kube_ingress_created{namespace="solidarytech", ingress="donation-service"} < bool 600))
@@ -75,6 +83,7 @@ alertas:
   - uid: donation-sonda
     titulo: "Sonda: não dá para doar"
     papel: chamar
+    nivel: SEV1
     consulta: probe_success{target="donation-health"}
     abaixoDe: 1
     por: 15m
