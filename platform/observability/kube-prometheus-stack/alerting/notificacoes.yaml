@@ -21,11 +21,38 @@ contactPoints:
           summary: '{{ .CommonLabels.nivel }} · [Triggered] [prod]{{ range .Alerts.Firing }} {{ .Labels.alertname }}{{ end }}'
           details:
             mensagem: '{{ range .Alerts.Firing }}{{ .Annotations.summary }} {{ end }}'
+  - orgId: 1
+    name: aiops
+    receivers:
+      - uid: aiops-fila
+        type: sns
+        # A volta ao normal não acorda ninguém.
+        disableResolveMessage: true
+        settings:
+          topic_arn: arn:aws:sns:us-east-1:762103020993:solidarytech-aiops-alerts
+          sigv4:
+            region: us-east-1
+          subject: aiops
+          # O contrato com o aiops-service (alerta.py): mudou aqui, muda lá.
+          message: >-
+            {{ with index .Alerts.Firing 0 }}{{ coll.Dict
+            "alerta" .Labels.alertname
+            "titulo" .Labels.alertname
+            "estado" .Status
+            "severidade" .Labels.nivel
+            "servico" .Labels.service
+            "inicio" (.StartsAt.Format "2006-01-02T15:04:05Z07:00")
+            | data.ToJSON }}{{ end }}
 policies:
   - orgId: 1
     receiver: slack
     group_by: [grafana_folder, alertname]
     routes:
+      # SEV1 e SEV2 também acordam o aiops-service, uma mensagem por alerta (ADRs 0098 e 0100).
+      - receiver: aiops
+        object_matchers: [[nivel, "=~", "SEV1|SEV2"]]
+        group_by: ["..."]
+        continue: true
       # As sondas abrem incidente no PagerDuty, as duas no mesmo (ADR 0085), e seguem para o Slack.
       - receiver: pagerduty
         object_matchers: [[papel, "=", chamar]]
