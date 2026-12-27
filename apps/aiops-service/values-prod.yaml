@@ -1,0 +1,56 @@
+# A role da AWS só aceita a conta aiops-service deste namespace.
+namespace: aiops
+
+image:
+  repository: 762103020993.dkr.ecr.us-east-1.amazonaws.com/solidarytech/aiops-service
+  tag: 281953e9199cf4d995615adf989f3f315f14c77c
+
+# Sem pod de pé: o KEDA cria um por alerta, e ele termina sozinho (ADR 0100).
+deployment:
+  enabled: false
+service:
+  enabled: false
+scaledJob:
+  enabled: true
+  queueURL: https://sqs.us-east-1.amazonaws.com/762103020993/solidarytech-aiops-alerts
+
+# Medido: 62 MiB com 1.000 linhas de log.
+resources:
+  requests:
+    cpu: 50m
+    memory: 96Mi
+  limits:
+    cpu: 250m
+    memory: 256Mi
+
+configMapData:
+  AWS_REGION: us-east-1
+  AWS_SQS_URL: https://sqs.us-east-1.amazonaws.com/762103020993/solidarytech-aiops-alerts
+  AWS_DYNAMODB_TABLE: SolidaryTechAIOps
+  THANOS_URL: http://thanos-query.observability:10902
+  LOKI_URL: http://loki.observability:3100
+
+# O mesmo webhook do Grafana: os fatos chegam no canal dos alertas (ADR 0093).
+externalSecret:
+  enabled: true
+  data:
+    - secretKey: SLACK_WEBHOOK_URL
+      remoteRef:
+        key: solidarytech/slack/webhook
+        property: url
+
+serviceAccount:
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::762103020993:role/role-eks-solidarytech-aiops-service
+
+# Só listar, e só onde estão os serviços: Secret fica de fora (ADR 0098).
+rbac:
+  enabled: true
+  namespace: solidarytech
+  rules:
+    - apiGroups: [apps]
+      resources: [deployments]
+      verbs: [list]
+    - apiGroups: [""]
+      resources: [pods, events]
+      verbs: [list]

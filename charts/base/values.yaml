@@ -6,7 +6,12 @@ image:
   tag: ""
   pullPolicy: IfNotPresent
 
+# Desligados só por quem roda como Job.
+deployment:
+  enabled: true
+
 service:
+  enabled: true
   port: 8080
   targetPort: 8080
 
@@ -78,3 +83,19 @@ podLabels: {}
 nodeSelector: {}
 tolerations: []
 affinity: {}
+
+# Um pod por mensagem da fila, criado pelo KEDA, no lugar do Deployment (ADRs 0020 e 0100).
+scaledJob:
+  enabled: false
+  queueURL: ""
+  awsRegion: us-east-1
+  pollingInterval: 30
+  maxReplicaCount: 8
+  activeDeadlineSeconds: 480
+  historyLimit: 5
+
+# Leitura da API do Kubernetes, só no namespace indicado e só no que está em rules.
+rbac:
+  enabled: false
+  namespace: ""
+  rules: []
