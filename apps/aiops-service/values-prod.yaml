@@ -50,6 +50,19 @@ externalSecret:
       remoteRef:
         key: solidarytech/openai/api-key
         property: api_key
+    # A leitura dos traces (ADR 0105): a chave daqui só lê traces. A da conta, que pode tudo, não vem para o pod.
+    - secretKey: DD_APP_KEY
+      remoteRef:
+        key: solidarytech/datadog/aiops
+        property: DD_APP_KEY
+    - secretKey: DD_API_KEY
+      remoteRef:
+        key: solidarytech/datadog/account
+        property: DD_API_KEY
+    - secretKey: DD_SITE
+      remoteRef:
+        key: solidarytech/datadog/account
+        property: DD_SITE
 
 serviceAccount:
   annotations:
