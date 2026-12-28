@@ -14,7 +14,7 @@ scaledJob:
   enabled: true
   queueURL: https://sqs.us-east-1.amazonaws.com/762103020993/solidarytech-aiops-alerts
 
-# Medido: 62 MiB com 1.000 linhas de log.
+# Medido: 61 MiB numa análise comum, e 116 MiB com a maior resposta que o serviço aceita (10 MB).
 resources:
   requests:
     cpu: 50m
@@ -29,6 +29,13 @@ configMapData:
   AWS_DYNAMODB_TABLE: SolidaryTechAIOps
   THANOS_URL: http://thanos-query.observability:10902
   LOKI_URL: http://loki.observability:3100
+  OPENAI_MODEL: gpt-6-luna
+  # US$ por milhão de tokens: muda junto com o modelo.
+  OPENAI_PRECOS: '{"entrada":0.10,"cache":0.01,"gravacao":0.125,"saida":0.50}'
+  # Os limites de uma análise (ADR 0103). O tempo fica bem abaixo dos 480 s em que o Job é encerrado.
+  IA_MAX_CONSULTAS: "15"
+  IA_TEMPO_LIMITE_S: "300"
+  IA_AVISO_USD: "4"
 
 # O mesmo webhook do Grafana: os fatos chegam no canal dos alertas (ADR 0093).
 externalSecret:
@@ -38,6 +45,11 @@ externalSecret:
       remoteRef:
         key: solidarytech/slack/webhook
         property: url
+    # Tem de existir na AWS antes do merge: faltando, nem o webhook acima seria lido.
+    - secretKey: OPENAI_API_KEY
+      remoteRef:
+        key: solidarytech/openai/api-key
+        property: api_key
 
 serviceAccount:
   annotations:
