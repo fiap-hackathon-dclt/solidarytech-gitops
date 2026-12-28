@@ -37,14 +37,14 @@ Ordem do sync: segredo e configuração (onda 0) → migration (onda 1) → `Dep
 | `analytics-service` | 8084 | 1 | `/totais` | consome a fila; DynamoDB `SolidaryTechAnalytics` | — |
 | `aiops-service` | — | nenhuma; um pod por alerta | — | consome a fila de alertas; DynamoDB `SolidaryTechAIOps` | — |
 
-O `aiops-service` recebe um alerta SEV1 ou SEV2 do Grafana, junta os fatos, pede uma hipótese à IA da OpenAI e manda tudo no Slack numa mensagem só (ADRs [0098](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0098-auxiliar-de-diagnostico-com-ia-para-sev1-e-sev2.md) e [0103](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0103-os-guardrails-da-ia-ficam-no-codigo.md)). Ele fica no namespace `aiops`, e no Argo CD aparece **sem nenhum pod**: é o normal dele. Seis cuidados:
+O `aiops-service` recebe um alerta SEV1 ou SEV2 do Grafana ou do Datadog, junta os fatos, pede uma hipótese à IA da OpenAI e manda tudo no Slack numa mensagem só (ADRs [0098](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0098-auxiliar-de-diagnostico-com-ia-para-sev1-e-sev2.md) e [0103](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0103-os-guardrails-da-ia-ficam-no-codigo.md)). Ele fica no namespace `aiops`, e no Argo CD aparece **sem nenhum pod**: é o normal dele. Seis cuidados:
 
 - **O `activeDeadlineSeconds` (480) tem de ser menor que os 600 s em que a fila esconde a mensagem.** Se for maior, dois pods analisam o mesmo alerta. Os 600 s ficam no `solidarytech-iac`, em `infra/aiops.tf`
 - **Quem tenta de novo é a fila, não o Job.** A mensagem reaparece 10 min depois de lida, e na terceira falha vai para a fila `solidarytech-aiops-alerts-dlq`
-- **O texto do alerta é um contrato.** Os seis campos saem de `kube-prometheus-stack/alerting/notificacoes.yaml` e são lidos pelo `alerta.py` do serviço: mudou um lado, muda o outro
+- **O texto do alerta é um contrato.** Os seis campos saem de `kube-prometheus-stack/alerting/notificacoes.yaml` e, nos alertas do Datadog, de `datadog/aiops.tf`, no `solidarytech-iac`. São lidos pelo `alerta.py` do serviço: mudou um lado, mudam os outros
 - **O log fica só no pod.** Ficam guardados os 5 últimos Jobs que deram certo e os 5 últimos que falharam
 - **O modelo e os preços mudam juntos.** `OPENAI_MODEL` e `OPENAI_PRECOS` ficam no `values-prod.yaml`: com o preço do modelo antigo, o aviso de gasto conta errado
-- **O segredo `solidarytech/openai/api-key` tem de existir na AWS.** Sem ele, o cluster recriado não lê nem o webhook do Slack, e nenhum fato chega ao canal. Quem o grava é a esteira `IaC — Observability`, do `solidarytech-iac`
+- **Os segredos `solidarytech/openai/api-key` e `solidarytech/datadog/aiops` têm de existir na AWS.** Sem um deles, o cluster recriado não lê nem o webhook do Slack, e o serviço não sobe. O primeiro é gravado pela esteira `IaC — Observability`, do `solidarytech-iac`. O segundo, a chave que só lê traces, é criado pela stage `datadog`, que roda ao lado da `addons` ([ADR 0106](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0106-datadog-ao-lado-da-addons.md))
 
 ```bash
 kubectl get scaledjob,jobs,pods -n aiops
