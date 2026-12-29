@@ -5,12 +5,28 @@ defectdojo:
   # Sem isto, a ServiceAccount seria apagada e recriada a cada sync.
   disableHooks: true
 
-  # O endereço público entra depois, com a senha do admin já conferida (ADR 0114).
+  # No mesmo ALB e com a mesma lista de IPs do Grafana (ADR 0114).
   django:
     ingress:
-      enabled: false
-    # Sem a folga, o pod seria reiniciado antes de abrir enquanto o cluster sobe.
+      enabled: true
+      ingressClassName: alb
+      # O certificado é o da AWS, achado pelo nome do host. Sem o vazio, o chart citaria um Secret que não existe.
+      secretName: ""
+      annotations:
+        alb.ingress.kubernetes.io/group.name: solidarytech
+        alb.ingress.kubernetes.io/group.order: "70"
+        alb.ingress.kubernetes.io/scheme: internet-facing
+        alb.ingress.kubernetes.io/target-type: ip
+        alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+        alb.ingress.kubernetes.io/ssl-redirect: "443"
+        alb.ingress.kubernetes.io/security-group-prefix-lists: pl-0291706d105e28caa
+        alb.ingress.kubernetes.io/healthcheck-path: /nginx_health
     uwsgi:
+      # O HTTPS termina no ALB. Sem isto, o DefectDojo recusa o login com 403.
+      extraEnv:
+        - name: DD_SECURE_PROXY_SSL_HEADER
+          value: "True"
+      # Sem a folga, o pod seria reiniciado antes de abrir enquanto o cluster sobe.
       livenessProbe:
         initialDelaySeconds: 120
 
