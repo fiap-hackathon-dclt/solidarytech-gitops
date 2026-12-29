@@ -1,0 +1,40 @@
+# O disco que sobrevive ao destroy: criado na foundation do iac (ADR 0111).
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: defectdojo-postgres
+spec:
+  capacity:
+    storage: 10Gi
+  accessModes: [ReadWriteOnce]
+  # Apagar o PVC não apaga o disco.
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  claimRef:
+    namespace: {{ .Release.Namespace }}
+    name: defectdojo-postgres
+  csi:
+    driver: ebs.csi.aws.com
+    volumeHandle: vol-0d07b13edb1b23aab
+    # Sem isto, o Postgres não recebe permissão de escrita no disco.
+    fsType: ext4
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: topology.kubernetes.io/zone
+              operator: In
+              values: [us-east-1b]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: defectdojo-postgres
+spec:
+  accessModes: [ReadWriteOnce]
+  # O disco é preso pelo volumeName daqui e pelo claimRef do PV.
+  storageClassName: ""
+  volumeName: defectdojo-postgres
+  resources:
+    requests:
+      storage: 10Gi

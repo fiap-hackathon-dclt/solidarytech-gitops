@@ -1,0 +1,9 @@
+apiVersion: v2
+name: defectdojo
+description: DefectDojo (ADRs 0111 a 0114), pelo chart oficial
+type: application
+version: 0.1.0
+dependencies:
+  - name: defectdojo
+    version: 1.9.80
+    repository: https://raw.githubusercontent.com/DefectDojo/django-DefectDojo/helm-charts
