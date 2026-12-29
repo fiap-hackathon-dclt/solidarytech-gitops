@@ -84,9 +84,6 @@ jobs:
           echo "Publicado: $published"
           test "$published" = "/volunteers Exact"
 
-      - name: Lint shell scripts
-        run: find platform -name '*.sh' -not -path '*/charts/*' -exec shellcheck {} +
-
       # Charts embrulho de terceiros; o Collector também com o Datadog ligado (ADR 0044).
       - name: Lint and validate platform charts
         run: |
@@ -177,7 +174,7 @@ jobs:
         with:
           version: ${{ env.TRIVY_VERSION }}
 
-      # Modo relatório (ADR 0056): não reprova. O caminho é o das esteiras, pronto para o DefectDojo (ADR 0022).
+      # Modo relatório (ADR 0056): não reprova.
       - name: Report - Trivy config
         env:
           REPO: ${{ github.event.repository.name }}

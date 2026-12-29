@@ -124,63 +124,6 @@ kubectl logs -n trafego-sintetico deploy/trafego-sintetico          # falhas do 
 k6 run -e BASE_URL=https://api.solidarytech.vitaolabs.com.br platform/trafego-sintetico/trafego.js   # na sua máquina, com o IP liberado; Ctrl+C para parar
 ```
 
-## DefectDojo
-
-O destino dos achados dos scanners, em `platform/defectdojo`: o chart oficial, versão 1.9.80 (DefectDojo 3.6.300), no namespace `defectdojo`. Abre em <https://defectdojo.solidarytech.vitaolabs.com.br>, só para IPs liberados (o mesmo ALB do Grafana), com o usuário `admin` e a senha do secret `DEFECTDOJO_ADMIN_PASSWORD` ([ADR 0114](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0114-defectdojo-pelo-dominio.md)).
-
-O cluster nasce de novo todo dia, e o DefectDojo não pode nascer vazio junto. O disco do banco e as senhas ficam na stage `foundation` do [`solidarytech-iac`](https://github.com/fiap-hackathon-dclt/solidarytech-iac), que sobrevive ao destroy ([ADR 0111](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0111-disco-e-senhas-do-defectdojo-fora-do-destroy.md)). Oito cuidados:
-
-- **O disco já existe, e o cluster só o conecta.** O `volumeHandle` em `templates/disco.yaml` é o output `defectdojo_volume_id` da `foundation`. Trocar esse valor falha com o cluster de pé e, na subida seguinte, o DefectDojo abre vazio
-- **O banco só roda na `us-east-1b`,** a zona do disco. Sem máquina livre nela, o pod espera o Karpenter subir uma
-- **As senhas já estão gravadas no banco.** Mudar um valor no Secrets Manager não muda o banco: os pods passam a usar a senha nova, e o Postgres recusa a conexão. A do `admin` continua a antiga
-- **O Job `defectdojo-initializer` roda a cada sync.** Ele cria as tabelas e, só na primeira vez, o `admin`
-- **Arquivo anexado pela tela some quando o pod é recriado,** o que acontece a cada destroy. Só o banco fica no disco. A justificativa de um achado vai em texto, na própria nota
-- **Atualizar o chart não tem volta.** A versão nova muda as tabelas do banco, e o revert do PR não as desfaz. Antes de atualizar, guarde uma cópia do disco (snapshot do EBS)
-- **Por `port-forward` a tela não abre:** o DefectDojo só aceita o endereço do domínio, e responde 400 a qualquer outro
-- **Para aposentar o DefectDojo, tire primeiro o Ingress daqui, e só depois o host `defectdojo` da `foundation` do iac.** Sem o certificado, o controller do ALB pode não montar o grupo, e a API ficaria fora do ar junto na subida seguinte (não testado)
-
-```bash
-kubectl get pods,pvc -n defectdojo
-kubectl logs -n defectdojo job/defectdojo-initializer --tail=50
-```
-
-### O importador
-
-> Só a esteira do `aiops-service` manda relatórios. O importador, a fila e o bucket saem depois que o reescaneamento, abaixo, estiver provado em produção ([ADR 0115](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0115-reescanear-o-que-esta-em-producao.md)).
-
-Quando um relatório chega ao S3, um aviso entra na fila `solidarytech-scan-reports`, e o KEDA cria um Job que o leva ao DefectDojo. O Job está em `templates/importador.yaml`, e o script, em `importador/importar.sh` ([ADR 0113](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0113-importador-do-defectdojo-em-shell.md)). No DefectDojo, cada serviço é um produto, e cada arquivo de relatório é um teste dele. A falha que some do relatório novo é fechada sozinha.
-
-- **O aviso só sai da fila depois de o DefectDojo aceitar o relatório.** Na quinta falha, ele vai para a `solidarytech-scan-reports-dlq`. Ninguém é avisado, e essa fila some no destroy, junto com o relatório
-- **Um scanner novo precisa de uma linha no `case` do script,** com o nome do arquivo e o tipo no DefectDojo. Sem ela, o relatório termina na DLQ
-- **Jobs que só descartam aviso são normais.** O S3 manda avisos de teste sempre que o bucket é recriado, a cada subida
-- **O importador entra com a senha do `admin`.** Se ela mudar só na tela ou só no GitHub, todo Job falha no login, e os relatórios ficam parados na fila, que também some no destroy
-- **Repetir no GitHub uma esteira antiga reabre falhas corrigidas.** O relatório velho chega com a data de hoje e vale como o mais novo, até o próximo merge do serviço
-- **O log só existe no cluster,** nos cinco últimos Jobs certos e nos cinco últimos com falha. Ele não vai para o Loki nem para o Datadog
-
-```bash
-kubectl get jobs -n defectdojo
-kubectl logs -n defectdojo -l app.kubernetes.io/name=defectdojo-importer --tail=20
-```
-
-### O reescaneamento
-
-A esteira só olha a imagem no dia do merge, e uma falha pode ser publicada semanas depois. Por isso, um CronJob escaneia de novo as cinco imagens que estão em produção, às 0h, 4h, 8h, 12h, 16h e 20h de Brasília, e entrega o resultado direto na API do DefectDojo ([ADR 0115](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0115-reescanear-o-que-esta-em-producao.md)). Está em `templates/reescaneamento.yaml`. O `reescaneamento/escanear.sh` roda primeiro, com o Trivy, e o `reescaneamento/entregar.sh` manda os relatórios.
-
-- **Um serviço novo precisa de uma linha em `reescaneamento.servicos`,** no `values.yaml`, com o nome da pasta dele em `apps/`. Sem ela, ninguém reescaneia a imagem
-- **A tag vem da `main` deste repositório, não do cluster.** É o que o Argo CD mantém no ar. Com um sync parado, o relatório fala da versão nova, e não da que está rodando
-- **Com o cluster desligado, a execução é pulada.** A seguinte olha tudo de novo, então nada se perde, só atrasa
-- **Um serviço com problema não impede os outros,** mas o Job termina com falha e tenta mais uma vez. Ninguém é avisado
-- **Um relatório sem nenhum pacote não é entregue.** Ele quer dizer que o Trivy não reconheceu a imagem, e o DefectDojo fecharia todos os achados do serviço. A trava não percebe quando só uma parte da imagem deixa de ser lida, como o binário Go
-- **O achado marcado como falso positivo ou risco aceito continua assim** nos relatórios seguintes, enquanto for o mesmo achado. Para o DefectDojo, ele vira outro, sem a marcação, quando muda a versão do pacote instalado ou do sistema base da imagem, ou quando mudam o texto, a severidade ou a versão que corrige na base do Trivy
-- **O CronJob e a esteira escrevem no mesmo teste,** `<serviço>/trivy-image`, no engagement `Esteira`. Mudar um desses nomes cria um teste novo, e os achados do antigo ficam abertos para sempre
-- **O gosec, o Bandit e o Gitleaks não rodam aqui.** Eles leem o código, que só muda com merge, e continuam na esteira
-
-```bash
-kubectl get cronjob,jobs -n defectdojo
-kubectl logs -n defectdojo -l app.kubernetes.io/name=defectdojo-scanner -c escanear --tail=50
-kubectl logs -n defectdojo -l app.kubernetes.io/name=defectdojo-scanner -c entregar --tail=20
-```
-
 ## Como uma versão chega ao cluster
 
 ```
@@ -208,7 +151,7 @@ O workflow [`validate.yml`](.github/workflows/validate.yml) roda em todo PR e em
 | Os alertas do `slo` e os destinos (`alerting/notificacoes.yaml`) carregados num Grafana vazio, na versão do chart | Arquivo que o Grafana recusa, e que o impediria de subir, alerta com identificador repetido, destino faltando e a rota do `aiops` sem `continue`. Não pega um tipo de comparação errado no molde, que só falha na hora de avaliar |
 | `jq` no JSON dos dashboards | Arquivo quebrado ou sem painéis. Não confere as consultas |
 | kubeconform nas `applications/` | O mesmo, nas Applications do Argo CD |
-| Trivy `config` no que cada chart renderiza, **em modo relatório** | Configuração insegura: pod sem `securityContext`, root, sistema de arquivos com escrita, `hostPath`, RBAC amplo. **Não reprova**: a tabela por chart e por regra sai no resumo do job, e os JSONs ficam 30 dias como artefato `trivy-config`, no caminho `solidarytech-gitops/<chart>/<sha>/`, que é o mesmo das esteiras e está pronto para o DefectDojo ([ADR 0056](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0056-thanos-sem-disco-antes-do-slo.md)) |
+| Trivy `config` no que cada chart renderiza, **em modo relatório** | Configuração insegura: pod sem `securityContext`, root, sistema de arquivos com escrita, `hostPath`, RBAC amplo. **Não reprova**: a tabela por chart e por regra sai no resumo do job, e os JSONs ficam 30 dias como artefato `trivy-config`, no caminho `solidarytech-gitops/<chart>/<sha>/` ([ADR 0056](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0056-thanos-sem-disco-antes-do-slo.md)) |
 
 Os schemas vêm fixados por commit: um PR valida igual hoje e daqui a um mês. Um tipo de objeto sem schema reprova, então um CRD novo, como os do Datadog, precisa ter schema no catálogo e o grupo dele na lista do `SCHEMAS`, no `validate.yml`. Os schemas ficam em cache entre as execuções, e só são baixados de novo quando esse arquivo muda ([desafio 0047](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/desafios/0047-validacao-falha-no-download-dos-modelos.md)).
 

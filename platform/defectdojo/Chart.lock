@@ -1,6 +1,0 @@
-dependencies:
-- name: defectdojo
-  repository: https://raw.githubusercontent.com/DefectDojo/django-DefectDojo/helm-charts
-  version: 1.9.80
-digest: sha256:26104eb68b6f25ea673595a5826f2718e61d2aaa16bfd26cea6a5f1a63853ac1
-generated: "2026-12-29T11:58:31.5382636-03:00"
