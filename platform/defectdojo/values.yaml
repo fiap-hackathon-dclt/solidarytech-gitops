@@ -66,3 +66,12 @@ defectdojo:
         memory: 64Mi
       limits:
         memory: 256Mi
+
+# As imagens escaneadas em produção (ADR 0115): o nome da pasta de cada serviço em apps/.
+reescaneamento:
+  servicos:
+    - donation-service
+    - ngo-service
+    - volunteer-service
+    - analytics-service
+    - aiops-service

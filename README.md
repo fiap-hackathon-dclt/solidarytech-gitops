@@ -146,6 +146,8 @@ kubectl logs -n defectdojo job/defectdojo-initializer --tail=50
 
 ### O importador
 
+> Só a esteira do `aiops-service` manda relatórios. O importador, a fila e o bucket saem depois que o reescaneamento, abaixo, estiver provado em produção ([ADR 0115](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0115-reescanear-o-que-esta-em-producao.md)).
+
 Quando um relatório chega ao S3, um aviso entra na fila `solidarytech-scan-reports`, e o KEDA cria um Job que o leva ao DefectDojo. O Job está em `templates/importador.yaml`, e o script, em `importador/importar.sh` ([ADR 0113](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0113-importador-do-defectdojo-em-shell.md)). No DefectDojo, cada serviço é um produto, e cada arquivo de relatório é um teste dele. A falha que some do relatório novo é fechada sozinha.
 
 - **O aviso só sai da fila depois de o DefectDojo aceitar o relatório.** Na quinta falha, ele vai para a `solidarytech-scan-reports-dlq`. Ninguém é avisado, e essa fila some no destroy, junto com o relatório
@@ -158,6 +160,24 @@ Quando um relatório chega ao S3, um aviso entra na fila `solidarytech-scan-repo
 ```bash
 kubectl get jobs -n defectdojo
 kubectl logs -n defectdojo -l app.kubernetes.io/name=defectdojo-importer --tail=20
+```
+
+### O reescaneamento
+
+A esteira só olha a imagem no dia do merge, e uma falha pode ser publicada semanas depois. Por isso, um CronJob escaneia de novo as cinco imagens que estão em produção, às 0h, 4h, 8h, 12h, 16h e 20h de Brasília, e entrega o resultado direto na API do DefectDojo ([ADR 0115](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0115-reescanear-o-que-esta-em-producao.md)). Está em `templates/reescaneamento.yaml`. O `reescaneamento/escanear.sh` roda primeiro, com o Trivy, e o `reescaneamento/entregar.sh` manda os relatórios.
+
+- **Um serviço novo precisa de uma linha em `reescaneamento.servicos`,** no `values.yaml`, com o nome da pasta dele em `apps/`. Sem ela, ninguém reescaneia a imagem
+- **A tag vem da `main` deste repositório, não do cluster.** É o que o Argo CD mantém no ar. Com um sync parado, o relatório fala da versão nova, e não da que está rodando
+- **Com o cluster desligado, a execução é pulada.** A seguinte olha tudo de novo, então nada se perde, só atrasa
+- **Um serviço com problema não impede os outros,** mas o Job termina com falha e tenta mais uma vez. Ninguém é avisado
+- **O achado marcado como falso positivo ou risco aceito continua assim** nos relatórios seguintes, enquanto for o mesmo achado. Para o DefectDojo, ele vira outro, sem a marcação, quando muda a versão do pacote instalado ou do sistema base da imagem, ou quando mudam o texto, a severidade ou a versão que corrige na base do Trivy
+- **O CronJob e a esteira escrevem no mesmo teste,** `<serviço>/trivy-image`, no engagement `Esteira`. Mudar um desses nomes cria um teste novo, e os achados do antigo ficam abertos para sempre
+- **O gosec, o Bandit e o Gitleaks não rodam aqui.** Eles leem o código, que só muda com merge, e continuam na esteira
+
+```bash
+kubectl get cronjob,jobs -n defectdojo
+kubectl logs -n defectdojo -l app.kubernetes.io/name=defectdojo-scanner -c escanear --tail=50
+kubectl logs -n defectdojo -l app.kubernetes.io/name=defectdojo-scanner -c entregar --tail=20
 ```
 
 ## Como uma versão chega ao cluster
