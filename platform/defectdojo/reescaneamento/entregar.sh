@@ -22,6 +22,13 @@ for servico in $SERVICOS; do
   tag=${arquivos[0]##*/"$servico".}
   tag=${tag%.json}
 
+  # Sem pacotes, o Trivy não reconheceu a imagem, e um relatório vazio fecharia todos os achados.
+  if ! jq -e '[.Results[]?.Packages[]?] | length > 0' "${arquivos[0]}" > /dev/null; then
+    echo "$servico: relatório sem pacotes, não entregue." >&2
+    falhas=1
+    continue
+  fi
+
   # O Trivy põe a tag no nome do alvo: com ela, cada versão fecharia e recriaria os mesmos achados.
   jq --arg tag ":$tag " '(.Results[]?.Target) |= sub($tag; " ")' "${arquivos[0]}" > /tmp/relatorio.json
 

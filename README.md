@@ -170,6 +170,7 @@ A esteira só olha a imagem no dia do merge, e uma falha pode ser publicada sema
 - **A tag vem da `main` deste repositório, não do cluster.** É o que o Argo CD mantém no ar. Com um sync parado, o relatório fala da versão nova, e não da que está rodando
 - **Com o cluster desligado, a execução é pulada.** A seguinte olha tudo de novo, então nada se perde, só atrasa
 - **Um serviço com problema não impede os outros,** mas o Job termina com falha e tenta mais uma vez. Ninguém é avisado
+- **Um relatório sem nenhum pacote não é entregue.** Ele quer dizer que o Trivy não reconheceu a imagem, e o DefectDojo fecharia todos os achados do serviço. A trava não percebe quando só uma parte da imagem deixa de ser lida, como o binário Go
 - **O achado marcado como falso positivo ou risco aceito continua assim** nos relatórios seguintes, enquanto for o mesmo achado. Para o DefectDojo, ele vira outro, sem a marcação, quando muda a versão do pacote instalado ou do sistema base da imagem, ou quando mudam o texto, a severidade ou a versão que corrige na base do Trivy
 - **O CronJob e a esteira escrevem no mesmo teste,** `<serviço>/trivy-image`, no engagement `Esteira`. Mudar um desses nomes cria um teste novo, e os achados do antigo ficam abertos para sempre
 - **O gosec, o Bandit e o Gitleaks não rodam aqui.** Eles leem o código, que só muda com merge, e continuam na esteira
