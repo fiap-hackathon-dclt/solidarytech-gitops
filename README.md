@@ -83,7 +83,7 @@ Os serviços conhecem um endereço só, `otel-collector.observability.svc.cluste
 | `platform/observability/negocio` | próprio | O dashboard de negócio: quanto foi arrecadado, quantas doações entraram e para qual causa ([ADR 0090](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0090-dashboard-de-negocio-no-grafana.md)) | — |
 | `platform/observability/blackbox-exporter` | `prometheus-blackbox-exporter` 12.1.1 (Blackbox 0.30.0) | A sonda: a cada 30 s, o Prometheus pede que ela chame `/donations/health` pela URL pública. Sai pelo NAT e volta pelo ALB, como um usuário, e enxerga o que o SLI não vê, como um 504 gerado pelo ALB. São dois alvos nessa rota: `donation-health` pergunta se dá para doar (só 2xx), e `donation-caminho`, se o pedido chega à aplicação (200 ou 503, com a resposta dela). Outros quatro, um por microsserviço, chamam o `/health` por dentro do cluster: mostram qual serviço está de pé, sem testar o banco nem ter alerta. O resultado é a série `probe_success`, com um dashboard próprio ([ADRs 0063](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0063-health-check-pelo-blackbox-numa-rota-de-dependencias.md) e [0085](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0085-um-incidente-por-falha.md)) | — |
 
-- **Discos:** o Prometheus guarda 24 h (ou 3 GB) e o Loki 24 h, em `emptyDir`. O único disco é o do ingestor do Receive, num StorageClass `gp3` do driver EBS CSI, criptografado e com as tags obrigatórias. Ele sai junto com o StatefulSet, para não ficar órfão no destroy
+- **Discos:** o Prometheus guarda 24 h (ou 3 GB) e o Loki 24 h, em `emptyDir`. O único disco da observabilidade é o do ingestor do Receive, num StorageClass `gp3` do driver EBS CSI, criptografado e com as tags obrigatórias. Ele sai junto com o StatefulSet, para não ficar órfão no destroy
 - **Histórico no S3:** o Prometheus envia cada amostra em segundos, por `remote_write`, ao Thanos Receive, que fecha um bloco a cada 2 h e o envia ao bucket `solidarytech-thanos-<conta>`, do `foundation`, que sobrevive ao destroy. O Receive entra pela role IRSA `role-eks-solidarytech-thanos-receive`, com `aws_sdk_auth: true`, sem o qual o cliente S3 ignora a IRSA. Ao ser desligado, ele fecha e envia o bloco aberto. Tudo sai com o rótulo `cluster="eks-solidarytech"` ([ADR 0057](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0057-thanos-receive-com-disco-e-desligamento-antes-do-destroy.md))
 - **Datadog:** `datadog.enabled` no `values.yaml` do Collector liga, junto, o `ExternalSecret` da conta, o exporter e o connector do Datadog nos pipelines e as variáveis do pod ([ADRs 0044](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0044-conta-do-datadog-trocavel.md) e [0045](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0045-collector-envia-pelo-exporter-do-datadog.md)). A key e o site vêm do Secrets Manager, gravados pelo `IaC — Observability`
 - **A configuração do Collector usa os nomes atuais dos componentes** (`k8s_attributes`, `otlp_http`); foi validada com o binário do Collector 0.166.0, com o Datadog desligado e ligado
@@ -124,11 +124,29 @@ kubectl logs -n trafego-sintetico deploy/trafego-sintetico          # falhas do 
 k6 run -e BASE_URL=https://api.solidarytech.vitaolabs.com.br platform/trafego-sintetico/trafego.js   # na sua máquina, com o IP liberado; Ctrl+C para parar
 ```
 
+## DefectDojo
+
+O destino dos achados dos scanners, em `platform/defectdojo`: o chart oficial, versão 1.9.80 (DefectDojo 3.6.300), no namespace `defectdojo`. Por enquanto só está instalado: ainda não tem endereço público, e nenhum relatório chega a ele.
+
+O cluster nasce de novo todo dia, e o DefectDojo não pode nascer vazio junto. O disco do banco e as senhas ficam na stage `foundation` do [`solidarytech-iac`](https://github.com/fiap-hackathon-dclt/solidarytech-iac), que sobrevive ao destroy ([ADR 0111](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0111-disco-e-senhas-do-defectdojo-fora-do-destroy.md)). Seis cuidados:
+
+- **O disco já existe, e o cluster só o conecta.** O `volumeHandle` em `templates/disco.yaml` é o output `defectdojo_volume_id` da `foundation`. Trocar esse valor falha com o cluster de pé e, na subida seguinte, o DefectDojo abre vazio
+- **O banco só roda na `us-east-1b`,** a zona do disco. Sem máquina livre nela, o pod espera o Karpenter subir uma
+- **As senhas já estão gravadas no banco.** Mudar um valor no Secrets Manager não muda o banco: os pods passam a usar a senha nova, e o Postgres recusa a conexão. A do `admin` continua a antiga
+- **O Job `defectdojo-initializer` roda a cada sync.** Ele cria as tabelas e, só na primeira vez, o `admin`
+- **Arquivo anexado pela tela some quando o pod é recriado,** o que acontece a cada destroy. Só o banco fica no disco. A justificativa de um achado vai em texto, na própria nota
+- **Atualizar o chart não tem volta.** A versão nova muda as tabelas do banco, e o revert do PR não as desfaz. Antes de atualizar, guarde uma cópia do disco (snapshot do EBS)
+
+```bash
+kubectl get pods,pvc -n defectdojo
+kubectl logs -n defectdojo job/defectdojo-initializer --tail=50
+```
+
 ## O que ainda vai morar aqui
 
 | Peça | Conteúdo |
 |---|---|
-| **DefectDojo** | O destino dos achados dos scanners, com o importador do KEDA |
+| **Importador do DefectDojo** | O Job do KEDA que leva os relatórios do S3 ao DefectDojo |
 
 ## Como uma versão chega ao cluster
 
