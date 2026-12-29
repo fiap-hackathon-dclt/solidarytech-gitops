@@ -126,7 +126,7 @@ k6 run -e BASE_URL=https://api.solidarytech.vitaolabs.com.br platform/trafego-si
 
 ## DefectDojo
 
-O destino dos achados dos scanners, em `platform/defectdojo`: o chart oficial, versão 1.9.80 (DefectDojo 3.6.300), no namespace `defectdojo`. Abre em <https://defectdojo.solidarytech.vitaolabs.com.br>, só para IPs liberados (o mesmo ALB do Grafana), com o usuário `admin` e a senha do secret `DEFECTDOJO_ADMIN_PASSWORD` ([ADR 0114](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0114-defectdojo-pelo-dominio.md)). Ainda não recebe nenhum relatório: falta o importador.
+O destino dos achados dos scanners, em `platform/defectdojo`: o chart oficial, versão 1.9.80 (DefectDojo 3.6.300), no namespace `defectdojo`. Abre em <https://defectdojo.solidarytech.vitaolabs.com.br>, só para IPs liberados (o mesmo ALB do Grafana), com o usuário `admin` e a senha do secret `DEFECTDOJO_ADMIN_PASSWORD` ([ADR 0114](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0114-defectdojo-pelo-dominio.md)).
 
 O cluster nasce de novo todo dia, e o DefectDojo não pode nascer vazio junto. O disco do banco e as senhas ficam na stage `foundation` do [`solidarytech-iac`](https://github.com/fiap-hackathon-dclt/solidarytech-iac), que sobrevive ao destroy ([ADR 0111](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0111-disco-e-senhas-do-defectdojo-fora-do-destroy.md)). Oito cuidados:
 
@@ -144,11 +144,21 @@ kubectl get pods,pvc -n defectdojo
 kubectl logs -n defectdojo job/defectdojo-initializer --tail=50
 ```
 
-## O que ainda vai morar aqui
+### O importador
 
-| Peça | Conteúdo |
-|---|---|
-| **Importador do DefectDojo** | O Job do KEDA que leva os relatórios do S3 ao DefectDojo |
+Quando um relatório chega ao S3, um aviso entra na fila `solidarytech-scan-reports`, e o KEDA cria um Job que o leva ao DefectDojo. O Job está em `templates/importador.yaml`, e o script, em `importador/importar.sh` ([ADR 0113](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0113-importador-do-defectdojo-em-shell.md)). No DefectDojo, cada serviço é um produto, e cada arquivo de relatório é um teste dele. A falha que some do relatório novo é fechada sozinha.
+
+- **O aviso só sai da fila depois de o DefectDojo aceitar o relatório.** Na quinta falha, ele vai para a `solidarytech-scan-reports-dlq`. Ninguém é avisado, e essa fila some no destroy, junto com o relatório
+- **Um scanner novo precisa de uma linha no `case` do script,** com o nome do arquivo e o tipo no DefectDojo. Sem ela, o relatório termina na DLQ
+- **Jobs que só descartam aviso são normais.** O S3 manda avisos de teste sempre que o bucket é recriado, a cada subida
+- **O importador entra com a senha do `admin`.** Se ela mudar só na tela ou só no GitHub, todo Job falha no login, e os relatórios ficam parados na fila, que também some no destroy
+- **Repetir no GitHub uma esteira antiga reabre falhas corrigidas.** O relatório velho chega com a data de hoje e vale como o mais novo, até o próximo merge do serviço
+- **O log só existe no cluster,** nos cinco últimos Jobs certos e nos cinco últimos com falha. Ele não vai para o Loki nem para o Datadog
+
+```bash
+kubectl get jobs -n defectdojo
+kubectl logs -n defectdojo -l app.kubernetes.io/name=defectdojo-importer --tail=20
+```
 
 ## Como uma versão chega ao cluster
 
