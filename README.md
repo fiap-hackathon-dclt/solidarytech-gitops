@@ -137,7 +137,7 @@ O cluster nasce de novo todo dia, e o DefectDojo não pode nascer vazio junto. O
 - **Arquivo anexado pela tela some quando o pod é recriado,** o que acontece a cada destroy. Só o banco fica no disco. A justificativa de um achado vai em texto, na própria nota
 - **Atualizar o chart não tem volta.** A versão nova muda as tabelas do banco, e o revert do PR não as desfaz. Antes de atualizar, guarde uma cópia do disco (snapshot do EBS)
 - **Por `port-forward` a tela não abre:** o DefectDojo só aceita o endereço do domínio, e responde 400 a qualquer outro
-- **Para aposentar o DefectDojo, tire primeiro o Ingress daqui, e só depois o host `defectdojo` da `foundation` do iac.** Sem o certificado, o controller do ALB não monta o grupo, e a API sai do ar junto na subida seguinte
+- **Para aposentar o DefectDojo, tire primeiro o Ingress daqui, e só depois o host `defectdojo` da `foundation` do iac.** Sem o certificado, o controller do ALB pode não montar o grupo, e a API ficaria fora do ar junto na subida seguinte (não testado)
 
 ```bash
 kubectl get pods,pvc -n defectdojo
