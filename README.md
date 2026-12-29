@@ -126,9 +126,9 @@ k6 run -e BASE_URL=https://api.solidarytech.vitaolabs.com.br platform/trafego-si
 
 ## DefectDojo
 
-O destino dos achados dos scanners, em `platform/defectdojo`: o chart oficial, versão 1.9.80 (DefectDojo 3.6.300), no namespace `defectdojo`. Por enquanto só está instalado: ainda não tem endereço público, e nenhum relatório chega a ele.
+O destino dos achados dos scanners, em `platform/defectdojo`: o chart oficial, versão 1.9.80 (DefectDojo 3.6.300), no namespace `defectdojo`. Abre em <https://defectdojo.solidarytech.vitaolabs.com.br>, só para IPs liberados (o mesmo ALB do Grafana), com o usuário `admin` e a senha do secret `DEFECTDOJO_ADMIN_PASSWORD` ([ADR 0114](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0114-defectdojo-pelo-dominio.md)). Ainda não recebe nenhum relatório: falta o importador.
 
-O cluster nasce de novo todo dia, e o DefectDojo não pode nascer vazio junto. O disco do banco e as senhas ficam na stage `foundation` do [`solidarytech-iac`](https://github.com/fiap-hackathon-dclt/solidarytech-iac), que sobrevive ao destroy ([ADR 0111](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0111-disco-e-senhas-do-defectdojo-fora-do-destroy.md)). Seis cuidados:
+O cluster nasce de novo todo dia, e o DefectDojo não pode nascer vazio junto. O disco do banco e as senhas ficam na stage `foundation` do [`solidarytech-iac`](https://github.com/fiap-hackathon-dclt/solidarytech-iac), que sobrevive ao destroy ([ADR 0111](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0111-disco-e-senhas-do-defectdojo-fora-do-destroy.md)). Oito cuidados:
 
 - **O disco já existe, e o cluster só o conecta.** O `volumeHandle` em `templates/disco.yaml` é o output `defectdojo_volume_id` da `foundation`. Trocar esse valor falha com o cluster de pé e, na subida seguinte, o DefectDojo abre vazio
 - **O banco só roda na `us-east-1b`,** a zona do disco. Sem máquina livre nela, o pod espera o Karpenter subir uma
@@ -136,6 +136,8 @@ O cluster nasce de novo todo dia, e o DefectDojo não pode nascer vazio junto. O
 - **O Job `defectdojo-initializer` roda a cada sync.** Ele cria as tabelas e, só na primeira vez, o `admin`
 - **Arquivo anexado pela tela some quando o pod é recriado,** o que acontece a cada destroy. Só o banco fica no disco. A justificativa de um achado vai em texto, na própria nota
 - **Atualizar o chart não tem volta.** A versão nova muda as tabelas do banco, e o revert do PR não as desfaz. Antes de atualizar, guarde uma cópia do disco (snapshot do EBS)
+- **Por `port-forward` a tela não abre:** o DefectDojo só aceita o endereço do domínio, e responde 400 a qualquer outro
+- **Para aposentar o DefectDojo, tire primeiro o Ingress daqui, e só depois o host `defectdojo` da `foundation` do iac.** Sem o certificado, o controller do ALB não monta o grupo, e a API sai do ar junto na subida seguinte
 
 ```bash
 kubectl get pods,pvc -n defectdojo
