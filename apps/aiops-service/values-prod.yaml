@@ -3,7 +3,7 @@ namespace: aiops
 
 image:
   repository: 762103020993.dkr.ecr.us-east-1.amazonaws.com/solidarytech/aiops-service
-  tag: e9216d63c56c251dce3214de7af269839c0874e1
+  tag: b66dcc255719e8c34d14e8e54108791c5e225075
 
 # Sem pod de pé: o KEDA cria um por alerta, e ele termina sozinho (ADR 0100).
 deployment:
