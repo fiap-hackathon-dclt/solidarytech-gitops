@@ -11,7 +11,7 @@ data:
     groups:
       - orgId: 1
         name: slo-donation-service
-        folder: SLO
+        folder: SolidaryTech
         interval: 1m
         rules:
           {{- range .Values.alertas }}

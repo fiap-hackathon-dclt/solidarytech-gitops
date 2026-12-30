@@ -59,6 +59,12 @@ kube-prometheus-stack:
         enabled: true
         label: grafana_dashboard
         labelValue: "1"
+        # O nome da pasta vem da anotação do ConfigMap; os do chart vão para a Cluster (ADR 0118).
+        folderAnnotation: grafana_folder
+        annotations:
+          grafana_folder: Cluster
+        provider:
+          foldersFromFilesStructure: true
       # R4 (ADR 0050): o Grafana lê do Thanos Query, com as réplicas deduplicadas e o histórico do S3.
       datasources:
         url: http://thanos-query.observability:10902/
