@@ -24,6 +24,7 @@ configMapData:
   PORT: "8082"
   AWS_REGION: us-east-1
   AWS_SQS_URL: https://sqs.us-east-1.amazonaws.com/762103020993/solidarytech-donations
+  BLOCK_DUPLICATES: "true"
 
 externalSecret:
   enabled: true
