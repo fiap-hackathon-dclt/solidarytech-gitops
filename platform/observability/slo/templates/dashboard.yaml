@@ -5,6 +5,8 @@ metadata:
   labels:
     # O sidecar do Grafana procura este rótulo e carrega o arquivo.
     grafana_dashboard: "1"
+  annotations:
+    grafana_folder: SolidaryTech
 data:
   slo-donation-service.json: |
     {{- .Files.Get "dashboards/slo-donation-service.json" | nindent 4 }}
