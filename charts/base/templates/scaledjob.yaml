@@ -28,9 +28,9 @@ spec:
   # Uma versão nova não derruba quem já está trabalhando.
   rollout:
     strategy: gradual
-  # Par do scaleOnInFlight: só conta mensagem que ninguém pegou.
+  # Par do scaleOnInFlight: as mensagens na fila e em análise, menos os Jobs de pé.
   scalingStrategy:
-    strategy: accurate
+    strategy: default
   jobTargetRef:
     # Quem tenta de novo é a fila, que desiste na terceira vez.
     backoffLimit: 0
@@ -78,5 +78,5 @@ spec:
         queueURL: {{ required "scaledJob.queueURL é obrigatório" .Values.scaledJob.queueURL | quote }}
         awsRegion: {{ .Values.scaledJob.awsRegion | quote }}
         queueLength: "1"
-        scaleOnInFlight: "false"
+        scaleOnInFlight: "true"
 {{- end }}
