@@ -89,10 +89,10 @@ scaledJob:
   enabled: false
   queueURL: ""
   awsRegion: us-east-1
-  pollingInterval: 30
+  pollingInterval: 5
   maxReplicaCount: 8
   activeDeadlineSeconds: 480
-  historyLimit: 5
+  historyLimit: 20
 
 # Leitura da API do Kubernetes, só no namespace indicado e só no que está em rules.
 rbac:
