@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: logs-dashboard
+  labels:
+    # O sidecar do Grafana procura este rótulo e carrega o arquivo.
+    grafana_dashboard: "1"
+data:
+  logs-microsservicos.json: |
+    {{- .Files.Get "dashboards/logs-microsservicos.json" | nindent 4 }}

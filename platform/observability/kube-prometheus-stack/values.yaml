@@ -69,6 +69,14 @@ kube-prometheus-stack:
         access: proxy
         url: http://loki.observability.svc.cluster.local:3100
         isDefault: false
+        jsonData:
+          derivedFields:
+            - name: Trace no Datadog
+              matcherType: label
+              matcherRegex: trace_id
+              # Com um $ só, o Grafana leria isto como variável de ambiente.
+              url: https://app.datadoghq.com/apm/trace/$${__value.raw}
+              urlDisplayLabel: Abrir o trace no Datadog
     # 256Mi matava o Grafana 13 na inicialização (desafio 0024); o mínimo da documentação é 512 MB.
     resources:
       requests:
