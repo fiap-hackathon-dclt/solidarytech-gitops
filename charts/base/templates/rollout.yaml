@@ -1,0 +1,67 @@
+{{- if .Values.rollout.enabled }}
+{{- $teste := printf "%s-teste" .Release.Name }}
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: {{ .Release.Name }}
+  namespace: {{ .Values.namespace }}
+  annotations:
+    # Depois do segredo (onda 0) e da migration (onda 1), e junto do Ingress.
+    argocd.argoproj.io/sync-wave: "2"
+    # Na subida, o Argo Rollouts pode não estar pronto: sem isto, o sync falharia antes de começar.
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+  labels:
+    {{- include "solidarytech-base.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  # O prazo para a cópia de teste ficar pronta: passou disso, a versão é barrada.
+  progressDeadlineSeconds: 180
+  selector:
+    matchLabels:
+      app: {{ .Release.Name }}
+  strategy:
+    # Blue/green pelo peso do ALB: o blueGreen puro pode deixar o ALB sem pod saudável (ADR 0120).
+    canary:
+      pingPong:
+        pingService: {{ .Release.Name }}-ping
+        pongService: {{ .Release.Name }}-pong
+      trafficRouting:
+        alb:
+          ingress: {{ .Release.Name }}
+          rootService: {{ .Release.Name }}
+          servicePort: {{ .Values.service.port }}
+      steps:
+        # 1. Uma cópia da versão nova, sem usuário, passa pelo k6. Reprovou, para aqui.
+        - experiment:
+            templates:
+              - name: teste
+                specRef: canary
+                # Sem nome fixo: com um segundo deploy durante o teste, a cópia dele não conseguiria nascer.
+                service: {}
+                metadata:
+                  labels:
+                    # Outro app, senão os Services de produção mandariam pedido para a cópia.
+                    app: {{ $teste }}
+                    ambiente: teste
+                    telemetria: {{ .Values.otel.namespace }}-teste
+            analyses:
+              - name: k6
+                templateName: {{ $teste }}
+                requiredForCompletion: true
+                args:
+                  - name: url
+                    value: {{ printf "http://{{templates.teste.replicaset.name}}:%v" .Values.service.targetPort | quote }}
+        # 2. A versão nova sobe inteira, ainda sem usuário.
+        - setCanaryScale:
+            weight: 100
+        # O ALB precisa aprovar os pods novos antes de eles receberem usuários.
+        - pause:
+            duration: 1m
+        # 3. A chave vira.
+        - setWeight: 100
+        # 4. A versão antiga espera de pé, pronta para receber todo mundo de volta.
+        - pause:
+            duration: {{ .Values.rollout.voltaRapida }}
+  template:
+    {{- include "solidarytech-base.pod" . | nindent 4 }}
+{{- end }}

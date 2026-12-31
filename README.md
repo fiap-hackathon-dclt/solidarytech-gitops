@@ -20,14 +20,15 @@ platform/       charts de terceiros, cada um dentro de um chart "embrulho" com o
 | `Deployment`, `Service` e `Ingress` | O `Service` é `ClusterIP`. Com `ingress.enabled`, o serviço sai pelo ALB compartilhado em `https://api.solidarytech.vitaolabs.com.br`, só para IPs liberados ([ADRs 0051](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0051-exposicao-com-dominio-e-allowlist.md) e [0053](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0053-allowlist-em-prefix-list-liberada-por-script.md)). O `ingress.pathType` diz se sai o caminho e tudo abaixo dele (`Prefix`, o padrão) ou só ele (`Exact`) |
 | Encerramento do pod | Antes de encerrar, o pod continua atendendo por 15 s (`preStop`), para o ALB parar de mandar tráfego. Sem isso, cada deploy derrubava requisições ([desafio 0040](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/desafios/0040-deploy-derruba-requisicoes.md)) |
 | `ServiceAccount` | Anotada com a role IRSA do serviço, criada pela `infra` |
-| `ConfigMap` | Configuração que não é segredo (fila, tabela, região), como variável de ambiente. Mudou, os pods reiniciam |
+| `Rollout` | No lugar do `Deployment`, para trocar de versão em blue/green, com teste antes da troca. Desligado por padrão (`rollout.enabled`); hoje, só no `donation-service` ([como funciona](#bluegreen-no-donation-service)) |
+| `ConfigMap` | Configuração que não é segredo (fila, tabela, região), como variável de ambiente. Mudou, os pods reiniciam. Com o `Rollout`, ela vai dentro do pod, para um pod antigo não ler a configuração da versão nova |
 | `ExternalSecret` | A `DATABASE_URL`, lida do Secrets Manager pelo `ClusterSecretStore` da `addons` |
 | `Job` de migration | Cria as tabelas antes do `Deployment`. Roda a cada sync, então o SQL tem de ser idempotente |
 | Telemetria (`otel`) | Variáveis `OTEL_*` no container: o nome do serviço (o do release), a versão (a tag da imagem), o ambiente e o endereço do Collector. Desligada por padrão e ligada no values de cada serviço ([ADR 0046](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0046-instrumentacao-dos-servicos.md)) |
 | `ScaledJob` | No lugar do `Deployment` e do `Service`, para quem trabalha e termina, como o `aiops-service`. O KEDA olha a fila a cada 5 s e cria um pod por mensagem; sem mensagem, não há pod. Desligado por padrão. Quem o liga põe `deployment.enabled` e `service.enabled` em `false` ([ADR 0100](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0100-o-alerta-acorda-a-ia-por-sns-sqs-e-keda.md)) |
 | `Role` e `RoleBinding` (`rbac`) | Leitura da API do Kubernetes, só no namespace e nos objetos que o values pedir. Desligada por padrão |
 
-Ordem do sync: segredo e configuração (onda 0) → migration (onda 1) → `Deployment` (onda 2).
+Ordem do sync: segredo e configuração (onda 0) → migration (onda 1) → `Deployment` ou `Rollout` (onda 2).
 
 | Serviço | Porta | Réplicas | Na API | AWS | Banco |
 |---|---|---|---|---|---|
@@ -60,6 +61,31 @@ curl -X POST https://api.solidarytech.vitaolabs.com.br/donations -H 'Content-Typ
 ```
 
 Do `volunteer-service`, só o cadastro (`POST /volunteers`) é publicado ([ADR 0076](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0076-so-o-cadastro-de-voluntarios-e-publicado.md)). A lista (`GET /volunteers/{ngo_id}`) mostra nome e e-mail sem login, e por isso só é alcançada por dentro do cluster ou por `kubectl port-forward -n solidarytech svc/volunteer-service 8083:8083`.
+
+## Blue/green no `donation-service`
+
+Uma versão nova só recebe usuários depois de passar num teste. Quem conduz a troca é o Argo Rollouts, instalado por `platform/argo-rollouts` (chart 2.44.3, onda -3), que só enxerga o namespace `solidarytech` ([ADR 0120](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0120-blue-green-com-teste-antes-da-troca.md)).
+
+| Passo | O que acontece | Quem atende os usuários |
+|---|---|---|
+| 1. Teste | Sobe uma cópia da versão nova, e o k6 a chama por 1 min, a 10 pedidos por segundo. Com 1% de erro ou mais, ou com p95 de 100 ms ou mais, a versão é barrada | A antiga |
+| 2. Subida | A versão nova sobe inteira e espera 1 min, para o ALB aprovar os pods | A antiga |
+| 3. Troca | O ALB passa 100% dos pedidos para a nova | A nova |
+| 4. Espera | A antiga fica 10 min de pé, pronta para voltar | A nova |
+
+- **Versão barrada pede um PR de reversão no mesmo dia.** Reverta o commit `chore: promote`. A primeira subida do ambiente não tem versão antiga para manter e **pula o teste**: sem a reversão, a versão barrada entra no ar na manhã seguinte
+- **O teste não protege de tudo.** A migration roda no banco de produção antes dele, e a cópia usa o mesmo banco e a mesma fila. Uma versão barrada ainda pode ter atrapalhado quem estava na antiga. Ele também não vê falha na fila: o serviço responde 201 sem esperar o envio ao SQS. Quem pega é o monitor `fila_envio`, do Datadog, depois da troca
+- **A cópia fica fora das métricas de produção.** Ela sai com `service.namespace=solidarytech-teste` e `deployment.environment.name=teste`, pelos rótulos do pod. O SLO, os alertas e os dashboards não a contam
+- **As doações do teste são gravadas de verdade:** cerca de 120 por deploy, em nome de `Teste de deploy (k6)`. São de 1 centavo porque o valor chega ao dashboard de negócio pela fila: somam R$ 1,20 por deploy
+- **O roteiro do teste** fica em `rollout.teste.script`, no `values-prod.yaml` do serviço. Quem ligar o blue/green em outro serviço escreve o dele
+- **Ligar ou desligar o `rollout.enabled` pede o ambiente desligado.** Com ele ligado, o Argo CD apagaria o formato antigo antes de criar o novo, e o serviço ficaria sem nenhum pod
+- **Espere o Rollout ficar `Healthy` antes de outro merge que mude o serviço.** Uma terceira versão durante os 10 min leva os usuários de volta para a antiga, com alguns segundos de falha. Reverter pode a qualquer momento
+- **No Argo CD, `Suspended` durante as esperas é normal.** `Degraded` pede olhar a mensagem: `RolloutAborted` é versão barrada, e `ProgressDeadlineExceeded` é versão que passou no teste e não conseguiu subir inteira. Nos dois casos, os usuários seguem na antiga
+
+```bash
+kubectl get rollout,experiment,analysisrun,jobs -n solidarytech
+kubectl get rollout donation-service -n solidarytech -o jsonpath='{.status.phase}: {.status.message}'
+```
 
 ## Observabilidade
 
@@ -134,7 +160,7 @@ merge na main de solidarytech-microservices
   → CI testa, varre e publica a imagem no ECR, com o SHA do commit como tag
   → CD grava a nova tag no values do serviço, aqui
   → Argo CD detecta a diferença e sincroniza
-  → nova versão no cluster
+  → nova versão no cluster; no donation-service, só depois do teste
 ```
 
 O CD é o job `cd` do workflow de cada serviço, que grava aqui com uma deploy key: um commit `chore: promote <serviço> to <sha>`, com o link do commit de origem e da execução no corpo ([ADR 0035](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0035-cd-automatico-com-deploy-key-no-ssm.md)). Medido no primeiro deploy, em 03/12: do commit aqui ao sync, de 2 a 5 minutos, pelo intervalo de consulta do Argo CD.
@@ -156,7 +182,7 @@ O workflow [`validate.yml`](.github/workflows/validate.yml) roda em todo PR e em
 | kubeconform nas `applications/` | O mesmo, nas Applications do Argo CD |
 | Trivy `config` no que cada chart renderiza, **em modo relatório** | Configuração insegura: pod sem `securityContext`, root, sistema de arquivos com escrita, `hostPath`, RBAC amplo. **Não reprova**: a tabela por chart e por regra sai no resumo do job, e os JSONs ficam 30 dias como artefato `trivy-config`, no caminho `solidarytech-gitops/<chart>/<sha>/` ([ADR 0056](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0056-thanos-sem-disco-antes-do-slo.md)) |
 
-Os schemas vêm fixados por commit: um PR valida igual hoje e daqui a um mês. Um tipo de objeto sem schema reprova, então um CRD novo, como os do Datadog, precisa ter schema no catálogo e o grupo dele na lista do `SCHEMAS`, no `validate.yml`. Os schemas ficam em cache entre as execuções, e só são baixados de novo quando esse arquivo muda ([desafio 0047](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/desafios/0047-validacao-falha-no-download-dos-modelos.md)).
+Os schemas vêm fixados por commit: um PR valida igual hoje e daqui a um mês. Um tipo de objeto sem schema reprova, então um CRD novo, como os do Datadog, precisa ter schema no catálogo e o grupo dele na lista do `SCHEMAS`, no `validate.yml`. A exceção é a própria definição (`CustomResourceDefinition`) nos charts da plataforma: ela não tem schema nesse endereço, e a esteira a pula. Os schemas ficam em cache entre as execuções, e só são baixados de novo quando esse arquivo muda ([desafio 0047](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/desafios/0047-validacao-falha-no-download-dos-modelos.md)).
 
 Testado com erros injetados, e os quatro reprovaram: values sem `tag`, `refreshIntervall` no `ExternalSecret`, `replicaCount: "dois"` e `selfHeall` numa Application.
 

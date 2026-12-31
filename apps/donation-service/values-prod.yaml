@@ -56,3 +56,34 @@ ingress:
   enabled: true
   groupOrder: 10
   paths: [/donations]
+
+# Blue/green: a versão nova só recebe usuário depois de passar neste teste (ADR 0120).
+rollout:
+  enabled: true
+  teste:
+    script: |
+      import http from 'k6/http';
+
+      const URL = `${__ENV.BASE_URL}/donations`;
+      const PARAMS = { headers: { 'Content-Type': 'application/json' }, timeout: '10s' };
+
+      export const options = {
+        scenarios: {
+          // 10 por segundo: umas 7 vezes o que o serviço recebe hoje.
+          doacoes: { executor: 'constant-arrival-rate', rate: 10, timeUnit: '1s', duration: '1m', preAllocatedVUs: 100 },
+        },
+        thresholds: {
+          // Para no primeiro sinal ruim, depois de 10 s para juntar pedidos.
+          http_req_failed: [{ threshold: 'rate<0.01', abortOnFail: true, delayAbortEval: '10s' }],
+          // Os mesmos 100 ms do SLO.
+          http_req_duration: [{ threshold: 'p(95)<100', abortOnFail: true, delayAbortEval: '10s' }],
+        },
+        discardResponseBodies: true,
+        userAgent: 'solidarytech-teste-de-deploy',
+      };
+
+      export default function () {
+        if (Math.random() < 0.8) http.get(URL, PARAMS);
+        // A doação é gravada de verdade: com 1 centavo, ela não pesa no painel de negócio.
+        else http.post(URL, JSON.stringify({ ngo_id: 1, amount: 0.01, donor_name: 'Teste de deploy (k6)' }), PARAMS);
+      }
