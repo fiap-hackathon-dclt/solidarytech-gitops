@@ -59,9 +59,14 @@ spec:
             duration: 1m
         # 3. A chave vira.
         - setWeight: 100
-        # 4. A versão antiga espera de pé, pronta para receber todo mundo de volta.
-        - pause:
-            duration: {{ .Values.rollout.voltaRapida }}
+        # 4. O Prometheus confere a versão nova, já com os usuários. Reprovou, eles voltam para a antiga, que segue de pé.
+        - analysis:
+            templates:
+              - templateName: {{ .Release.Name }}-vigia
+            args:
+              - name: versao
+                valueFrom:
+                  podTemplateHashValue: Latest
   template:
     {{- include "solidarytech-base.pod" . | nindent 4 }}
 {{- end }}
