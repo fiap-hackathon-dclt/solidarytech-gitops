@@ -33,7 +33,7 @@ Ordem do sync: segredo e configuração (onda 0) → migration (onda 1) → `Dep
 | Serviço | Porta | Réplicas | Na API | AWS | Banco |
 |---|---|---|---|---|---|
 | `ngo-service` | 8081 | 1 | `/ngos` | — | PostgreSQL `ngo_db` |
-| `donation-service` | 8082 | 2 (caminho crítico) | `/donations` | publica na fila de doações | PostgreSQL `donation_db` |
+| `donation-service` | 8082 | 4 (caminho crítico) | `/donations` | publica na fila de doações | PostgreSQL `donation_db` |
 | `volunteer-service` | 8083 | 1 | `/volunteers`, só o cadastro | DynamoDB `SolidaryTechVolunteers` | — |
 | `analytics-service` | 8084 | 1 | `/totais` | consome a fila; DynamoDB `SolidaryTechAnalytics` | — |
 | `aiops-service` | — | nenhuma; um pod por alerta | — | consome a fila de alertas; DynamoDB `SolidaryTechAIOps` | — |

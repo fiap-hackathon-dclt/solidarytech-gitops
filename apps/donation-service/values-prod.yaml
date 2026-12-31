@@ -1,5 +1,5 @@
-# Caminho crítico: duas réplicas.
-replicaCount: 2
+# Caminho crítico. Com 4 pods, a troca de versão fica mais visível no painel.
+replicaCount: 4
 
 image:
   repository: 762103020993.dkr.ecr.us-east-1.amazonaws.com/solidarytech/donation-service
