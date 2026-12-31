@@ -60,6 +60,9 @@ ingress:
 # Blue/green: a versão nova só recebe usuário depois de passar neste teste (ADR 0120).
 rollout:
   enabled: true
+  vigia:
+    rota: /donations
+    sonda: donation-health
   teste:
     script: |
       import http from 'k6/http';
@@ -85,5 +88,6 @@ rollout:
       export default function () {
         if (Math.random() < 0.8) http.get(URL, PARAMS);
         // A doação é gravada de verdade: com 1 centavo, ela não pesa no painel de negócio.
-        else http.post(URL, JSON.stringify({ ngo_id: 1, amount: 0.01, donor_name: 'Teste de deploy (k6)' }), PARAMS);
+        // Um doador por doação, como na vida real.
+        else http.post(URL, JSON.stringify({ ngo_id: 1, amount: 0.01, donor_name: `Teste de deploy (k6) ${__VU}-${__ITER}` }), PARAMS);
       }

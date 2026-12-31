@@ -103,8 +103,16 @@ rbac:
 # Blue/green com teste antes da troca (ADR 0120). Ligado, o Deployment vira um Rollout; exige o ingress e o otel.
 rollout:
   enabled: false
-  # Quanto tempo a versão antiga fica de pé depois da troca.
-  voltaRapida: 10m
+  # O que o Prometheus confere depois da troca, com a versão antiga ainda de pé. Os limites são os do teste.
+  vigia:
+    prometheus: http://kube-prometheus-stack-prometheus.observability:9090
+    # Uma a cada 30 s: uns 7 min. As 5 primeiras ainda não têm dado de erro nem de lentidão.
+    vezes: 15
+    erros: 0.01
+    p95: 0.1
+    # A rota medida e o alvo do blackbox-exporter, escritos no values de cada serviço.
+    rota: ""
+    sonda: ""
   teste:
     # A mesma versão do tráfego sintético.
     image: grafana/k6:2.4.0@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276

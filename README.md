@@ -71,16 +71,19 @@ Uma versão nova só recebe usuários depois de passar num teste. Quem conduz a 
 | 1. Teste | Sobe uma cópia da versão nova, e o k6 a chama por 1 min, a 10 pedidos por segundo. Com 1% de erro ou mais, ou com p95 de 100 ms ou mais, a versão é barrada | A antiga |
 | 2. Subida | A versão nova sobe inteira e espera 1 min, para o ALB aprovar os pods | A antiga |
 | 3. Troca | O ALB passa 100% dos pedidos para a nova | A nova |
-| 4. Espera | A antiga fica 10 min de pé, pronta para voltar | A nova |
+| 4. Conferência | O Prometheus confere a nova 15 vezes, a cada 30 s: erro, lentidão e a sonda pública. Os limites são os do teste. Na segunda conferência ruim da mesma medida, os usuários voltam sozinhos para a antiga, que segue de pé até o fim | A nova |
 
-- **Versão barrada pede um PR de reversão no mesmo dia.** Reverta o commit `chore: promote`. A primeira subida do ambiente não tem versão antiga para manter e **pula o teste**: sem a reversão, a versão barrada entra no ar na manhã seguinte
+- **Versão barrada ou desfeita pede um PR de reversão no mesmo dia.** Reverta o commit `chore: promote`. A primeira subida do ambiente não tem versão antiga para manter e **pula o teste e a conferência**: sem a reversão, a versão com defeito entra no ar na manhã seguinte
 - **O teste não protege de tudo.** A migration roda no banco de produção antes dele, e a cópia usa o mesmo banco e a mesma fila. Uma versão barrada ainda pode ter atrapalhado quem estava na antiga. Ele também não vê falha na fila: o serviço responde 201 sem esperar o envio ao SQS. Quem pega é o monitor `fila_envio`, do Datadog, depois da troca
+- **A conferência olha só a versão nova,** pelo código que o nome do pod carrega, e só enxerga erro e lentidão uns 2 min 30 s depois da troca. Até lá, quem protege é a sonda
+- **Ela também desfaz a troca sem culpa da versão:** se o banco cair, se o Prometheus ficar uns 5 min fora ou se não chegar dado nenhum até o fim. Com o tráfego sintético desligado e sem usuários, todo deploy seria desfeito. Passado o problema, o `Retry` do painel do Argo Rollouts começa a troca de novo
+- **Para voltar à mão durante a conferência, use o `Abort` do painel do Argo Rollouts, e não o `Rollback`.** O `Rollback` muda a versão no cluster, e o Argo CD desfaz, porque quem manda é o Git. Depois da conferência, a volta é só pelo Git, e passa pelo teste de novo: uns 3 min até a troca
 - **A cópia fica fora das métricas de produção.** Ela sai com `service.namespace=solidarytech-teste` e `deployment.environment.name=teste`, pelos rótulos do pod. O SLO, os alertas e os dashboards não a contam
-- **As doações do teste são gravadas de verdade:** cerca de 120 por deploy, em nome de `Teste de deploy (k6)`. São de 1 centavo porque o valor chega ao dashboard de negócio pela fila: somam R$ 1,20 por deploy
-- **O roteiro do teste** fica em `rollout.teste.script`, no `values-prod.yaml` do serviço. Quem ligar o blue/green em outro serviço escreve o dele
+- **As doações do teste são gravadas de verdade:** cerca de 120 por deploy, em nome de `Teste de deploy (k6)` e um número, para nenhuma ser igual a outra. São de 1 centavo porque o valor chega ao dashboard de negócio pela fila: somam R$ 1,20 por deploy
+- **O roteiro do teste, a rota medida e a sonda** ficam em `rollout`, no `values-prod.yaml` do serviço. Quem ligar o blue/green em outro serviço escreve os dele
 - **Ligar ou desligar o `rollout.enabled` pede o ambiente desligado.** Com ele ligado, o Argo CD apagaria o formato antigo antes de criar o novo, e o serviço ficaria sem nenhum pod
-- **Espere o Rollout ficar `Healthy` antes de outro merge que mude o serviço.** Uma terceira versão durante os 10 min leva os usuários de volta para a antiga, com alguns segundos de falha. Reverter pode a qualquer momento
-- **No Argo CD, `Suspended` durante as esperas é normal.** `Degraded` pede olhar a mensagem: `RolloutAborted` é versão barrada, e `ProgressDeadlineExceeded` é versão que passou no teste e não conseguiu subir inteira. Nos dois casos, os usuários seguem na antiga
+- **Espere o Rollout ficar `Healthy` antes de outro merge que mude o serviço.** Uma terceira versão durante a conferência leva os usuários de volta para a antiga, com alguns segundos de falha. Reverter pode a qualquer momento
+- **No Argo CD, `Suspended` no minuto antes da troca é normal.** `Degraded` pede olhar a mensagem: `RolloutAborted` é versão barrada no teste ou desfeita na conferência, e `ProgressDeadlineExceeded` é versão que passou no teste e não conseguiu subir inteira. Nos três casos, os usuários ficam na antiga
 
 ```bash
 kubectl get rollout,experiment,analysisrun,jobs -n solidarytech
