@@ -1,0 +1,74 @@
+{{- if .Values.rollout.enabled }}
+{{- $teste := printf "%s-teste" .Release.Name }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $teste }}
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "solidarytech-base.labels" . | nindent 4 }}
+data:
+  teste.js: |
+    {{- required "rollout.teste.script é obrigatório" .Values.rollout.teste.script | nindent 4 }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: {{ $teste }}
+  namespace: {{ .Values.namespace }}
+  annotations:
+    # Antes do Rollout, que aponta para ele.
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+  labels:
+    {{- include "solidarytech-base.labels" . | nindent 4 }}
+spec:
+  args:
+    - name: url
+  metrics:
+    - name: k6
+      # O k6 sai com erro quando um limite estoura, e o Job que falha barra a versão.
+      provider:
+        job:
+          spec:
+            # Sem segunda chance: uma versão que falha às vezes não pode passar na sorte.
+            backoffLimit: 0
+            activeDeadlineSeconds: 180
+            template:
+              metadata:
+                labels:
+                  # A IA ignora o que tem este rótulo ao procurar pods com problema.
+                  ambiente: teste
+              spec:
+                restartPolicy: Never
+                # Fora dos nós spot: uma interrupção barraria uma versão boa.
+                nodeSelector:
+                  role: baseline
+                automountServiceAccountToken: false
+                securityContext:
+                  runAsNonRoot: true
+                  seccompProfile:
+                    type: RuntimeDefault
+                containers:
+                  - name: k6
+                    image: {{ .Values.rollout.teste.image }}
+                    args: ["run", "--quiet", "/scripts/teste.js"]
+                    env:
+                      - name: BASE_URL
+                        value: {{ "{{args.url}}" | quote }}
+                    resources:
+                      {{- toYaml .Values.rollout.teste.resources | nindent 22 }}
+                    securityContext:
+                      allowPrivilegeEscalation: false
+                      readOnlyRootFilesystem: true
+                      capabilities:
+                        drop: ["ALL"]
+                    volumeMounts:
+                      - name: script
+                        mountPath: /scripts
+                        readOnly: true
+                volumes:
+                  - name: script
+                    configMap:
+                      name: {{ $teste }}
+{{- end }}

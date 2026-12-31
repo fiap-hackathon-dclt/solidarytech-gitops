@@ -99,3 +99,21 @@ rbac:
   enabled: false
   namespace: ""
   rules: []
+
+# Blue/green com teste antes da troca (ADR 0120). Ligado, o Deployment vira um Rollout; exige o ingress e o otel.
+rollout:
+  enabled: false
+  # Quanto tempo a versão antiga fica de pé depois da troca.
+  voltaRapida: 10m
+  teste:
+    # A mesma versão do tráfego sintético.
+    image: grafana/k6:2.4.0@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276
+    resources:
+      requests:
+        cpu: 25m
+        memory: 80Mi
+      limits:
+        cpu: 250m
+        memory: 128Mi
+    # O roteiro do k6, escrito no values de cada serviço.
+    script: ""

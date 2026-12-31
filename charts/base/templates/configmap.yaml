@@ -1,4 +1,4 @@
-{{- if .Values.configMapData }}
+{{- if and .Values.configMapData (not .Values.rollout.enabled) }}
 apiVersion: v1
 kind: ConfigMap
 metadata:

@@ -8,6 +8,10 @@ metadata:
   labels:
     {{- include "solidarytech-base.labels" . | nindent 4 }}
   annotations:
+    {{- if .Values.rollout.enabled }}
+    # Junto do Rollout, que é quem escreve os pesos: numa onda antes, um esperaria pelo outro para sempre.
+    argocd.argoproj.io/sync-wave: "2"
+    {{- end }}
     alb.ingress.kubernetes.io/group.name: solidarytech
     alb.ingress.kubernetes.io/group.order: {{ .Values.ingress.groupOrder | quote }}
     alb.ingress.kubernetes.io/scheme: internet-facing
@@ -29,6 +33,7 @@ spec:
               service:
                 name: {{ $.Release.Name }}
                 port:
-                  name: http
+                  {{- /* O use-annotation manda o ALB ler os pesos na anotação. */}}
+                  name: {{ ternary "use-annotation" "http" $.Values.rollout.enabled }}
           {{- end }}
 {{- end }}
