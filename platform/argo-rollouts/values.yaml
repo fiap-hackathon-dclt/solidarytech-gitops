@@ -1,0 +1,17 @@
+argo-rollouts:
+  fullnameOverride: argo-rollouts
+  # Só enxerga o namespace dos serviços: no cluster inteiro, leria todos os segredos.
+  clusterInstall: false
+  controller:
+    # Com 2 e eleição de líder, um nó que cai não para um deploy no meio.
+    replicas: 2
+    topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+    resources:
+      requests:
+        cpu: 25m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
