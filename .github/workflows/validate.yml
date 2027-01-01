@@ -100,10 +100,9 @@ jobs:
             helm dependency build "$chart"
             helm lint "$chart" --quiet
             mkdir -p "$RUNNER_TEMP/rendered/$name"
-            # O endereço dos schemas não tem o de CustomResourceDefinition, que o chart do Argo Rollouts traz.
             helm template "$name" "$chart" \
               | tee "$RUNNER_TEMP/rendered/$name/$name.yaml" \
-              | kubeconform -strict -summary -skip CustomResourceDefinition -kubernetes-version "$KUBERNETES_VERSION" \
+              | kubeconform -strict -summary -kubernetes-version "$KUBERNETES_VERSION" \
                   -cache "$SCHEMAS_CACHE" -schema-location "$SCHEMAS" -
             if grep -qs '^datadog:' "$chart/values.yaml"; then
               helm template "$name" "$chart" --set datadog.enabled=true \

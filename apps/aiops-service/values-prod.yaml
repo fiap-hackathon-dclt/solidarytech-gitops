@@ -76,10 +76,6 @@ rbac:
     - apiGroups: [apps]
       resources: [deployments]
       verbs: [list]
-    # O serviço em blue/green não tem Deployment (ADR 0120).
-    - apiGroups: [argoproj.io]
-      resources: [rollouts]
-      verbs: [list]
     - apiGroups: [""]
       resources: [pods, events]
       verbs: [list]
