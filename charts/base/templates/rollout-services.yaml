@@ -18,4 +18,22 @@ spec:
       port: {{ $.Values.service.port }}
       targetPort: http
 {{- end }}
+---
+# A versão nova, antes de receber usuários. Sem deploy em andamento, não aponta para ninguém.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-green
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "solidarytech-base.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    app: {{ .Release.Name }}
+    cor: green
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: http
 {{- end }}

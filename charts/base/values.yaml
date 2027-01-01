@@ -106,7 +106,7 @@ rollout:
   # O que o Prometheus confere depois da troca, com a versão antiga ainda de pé. Os limites são os do teste.
   vigia:
     prometheus: http://kube-prometheus-stack-prometheus.observability:9090
-    # Uma a cada 30 s: uns 7 min. As 5 primeiras ainda não têm dado de erro nem de lentidão.
+    # Uma a cada 30 s: uns 7 min. As 5 primeiras ainda medem o teste, e não os usuários.
     vezes: 15
     erros: 0.01
     p95: 0.1

@@ -5,11 +5,6 @@ metadata:
     app: {{ .Release.Name }}
     {{- include "solidarytech-base.labels" . | nindent 4 }}
     app.kubernetes.io/version: {{ .Values.image.tag | quote }}
-    {{- if .Values.rollout.enabled }}
-    # A cópia de teste troca os dois, e a telemetria dela sai separada da produção.
-    ambiente: {{ .Values.otel.environment }}
-    telemetria: {{ .Values.otel.namespace }}
-    {{- end }}
     {{- with .Values.podLabels }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
@@ -39,14 +34,6 @@ spec:
         - name: {{ $nome }}
           value: {{ $valor | quote }}
         {{- end }}
-        - name: AMBIENTE
-          valueFrom:
-            fieldRef:
-              fieldPath: metadata.labels['ambiente']
-        - name: TELEMETRIA
-          valueFrom:
-            fieldRef:
-              fieldPath: metadata.labels['telemetria']
         {{- end }}
       {{- end }}
       {{- if .Values.otel.enabled }}
@@ -58,7 +45,7 @@ spec:
         - name: OTEL_SERVICE_NAME
           value: {{ .Release.Name }}
         - name: OTEL_RESOURCE_ATTRIBUTES
-          value: "service.namespace={{ ternary "$(TELEMETRIA)" .Values.otel.namespace $rollout }},service.version={{ .Values.image.tag }},deployment.environment.name={{ ternary "$(AMBIENTE)" .Values.otel.environment $rollout }},service.instance.id=$(POD_NAME)"
+          value: "service.namespace={{ .Values.otel.namespace }},service.version={{ .Values.image.tag }},deployment.environment.name={{ .Values.otel.environment }},service.instance.id=$(POD_NAME)"
         - name: OTEL_EXPORTER_OTLP_ENDPOINT
           value: {{ .Values.otel.endpoint | quote }}
         - name: OTEL_EXPORTER_OTLP_PROTOCOL
