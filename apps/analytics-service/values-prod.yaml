@@ -1,5 +1,5 @@
 image:
-  repository: 762103020993.dkr.ecr.us-east-1.amazonaws.com/solidarytech/analytics-service
+  repository: 284460774452.dkr.ecr.us-east-1.amazonaws.com/solidarytech/analytics-service
   tag: dd187f9af88047bdce41445603bcc85d1108525b
 
 service:
@@ -20,7 +20,7 @@ otel:
 configMapData:
   PORT: "8084"
   AWS_REGION: us-east-1
-  AWS_SQS_URL: https://sqs.us-east-1.amazonaws.com/762103020993/solidarytech-donations
+  AWS_SQS_URL: https://sqs.us-east-1.amazonaws.com/284460774452/solidarytech-donations
   AWS_DYNAMODB_TABLE: SolidaryTechAnalytics
   NGO_SERVICE_URL: http://ngo-service:8081
   # Causas com série própria na métrica de valor arrecadado; as demais viram "outras" (ADRs 0013 e 0049).
@@ -28,7 +28,7 @@ configMapData:
 
 serviceAccount:
   annotations:
-    eks.amazonaws.com/role-arn: arn:aws:iam::762103020993:role/role-eks-solidarytech-analytics-service
+    eks.amazonaws.com/role-arn: arn:aws:iam::284460774452:role/role-eks-solidarytech-analytics-service
 
 # Em api.solidarytech.vitaolabs.com.br, só para IPs liberados (ADRs 0051 e 0053).
 ingress:

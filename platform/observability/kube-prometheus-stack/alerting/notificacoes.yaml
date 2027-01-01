@@ -29,7 +29,7 @@ contactPoints:
         # A volta ao normal não acorda ninguém.
         disableResolveMessage: true
         settings:
-          topic_arn: arn:aws:sns:us-east-1:762103020993:solidarytech-aiops-alerts
+          topic_arn: arn:aws:sns:us-east-1:284460774452:solidarytech-aiops-alerts
           sigv4:
             region: us-east-1
           subject: aiops

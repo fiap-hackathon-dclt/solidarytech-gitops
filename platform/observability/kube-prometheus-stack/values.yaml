@@ -12,10 +12,10 @@ kube-prometheus-stack:
     # Só publica no tópico dos alertas graves, que acorda o aiops-service (ADR 0100).
     serviceAccount:
       annotations:
-        eks.amazonaws.com/role-arn: arn:aws:iam::762103020993:role/role-eks-solidarytech-grafana
+        eks.amazonaws.com/role-arn: arn:aws:iam::284460774452:role/role-eks-solidarytech-grafana
     # A credencial só chega quando o pod nasce: repetida aqui, a troca da role reinicia o pod.
     podAnnotations:
-      eks.amazonaws.com/role-arn: arn:aws:iam::762103020993:role/role-eks-solidarytech-grafana
+      eks.amazonaws.com/role-arn: arn:aws:iam::284460774452:role/role-eks-solidarytech-grafana
     # O destino dos alertas lê o endereço daqui (alerting/notificacoes.yaml).
     envValueFrom:
       SLACK_WEBHOOK_URL:
@@ -41,7 +41,7 @@ kube-prometheus-stack:
         alb.ingress.kubernetes.io/target-type: ip
         alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
         alb.ingress.kubernetes.io/ssl-redirect: "443"
-        alb.ingress.kubernetes.io/security-group-prefix-lists: pl-0291706d105e28caa
+        alb.ingress.kubernetes.io/security-group-prefix-lists: pl-0411af22fbb8f199e
         alb.ingress.kubernetes.io/healthcheck-path: /api/health
     # Atrás do ALB: sem isto, os links e redirecionamentos sairiam como http://…:3000.
     grafana.ini:

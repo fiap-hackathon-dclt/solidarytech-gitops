@@ -9,7 +9,7 @@ thanos:
     value: |-
       type: S3
       config:
-        bucket: solidarytech-thanos-762103020993
+        bucket: solidarytech-thanos-284460774452
         endpoint: s3.us-east-1.amazonaws.com
         region: us-east-1
         aws_sdk_auth: true
@@ -32,7 +32,7 @@ thanos:
     enabled: true
     serviceAccount:
       annotations:
-        eks.amazonaws.com/role-arn: arn:aws:iam::762103020993:role/role-eks-solidarytech-thanos-store-gateway
+        eks.amazonaws.com/role-arn: arn:aws:iam::284460774452:role/role-eks-solidarytech-thanos-store-gateway
     nodeSelector:
       role: baseline
     resources:
@@ -46,7 +46,7 @@ thanos:
     enabled: true
     serviceAccount:
       annotations:
-        eks.amazonaws.com/role-arn: arn:aws:iam::762103020993:role/role-eks-solidarytech-thanos-compact
+        eks.amazonaws.com/role-arn: arn:aws:iam::284460774452:role/role-eks-solidarytech-thanos-compact
     # R3 (ADR 0050): 30 dias, em todas as resoluções.
     extraArgs:
       - --retention.resolution-raw=30d
@@ -69,7 +69,7 @@ thanos:
       replicas: 1
       serviceAccount:
         annotations:
-          eks.amazonaws.com/role-arn: arn:aws:iam::762103020993:role/role-eks-solidarytech-thanos-receive
+          eks.amazonaws.com/role-arn: arn:aws:iam::284460774452:role/role-eks-solidarytech-thanos-receive
       # Prazo para fechar e enviar o bloco aberto ao ser desligado (V4).
       terminationGracePeriodSeconds: 300
       persistence:

@@ -2,7 +2,7 @@
 namespace: aiops
 
 image:
-  repository: 762103020993.dkr.ecr.us-east-1.amazonaws.com/solidarytech/aiops-service
+  repository: 284460774452.dkr.ecr.us-east-1.amazonaws.com/solidarytech/aiops-service
   tag: f57f2020bfd8dd1b6d9de84b566286c13d490279
 
 # Sem pod de pé: o KEDA cria um por alerta, e ele termina sozinho (ADR 0100).
@@ -12,7 +12,7 @@ service:
   enabled: false
 scaledJob:
   enabled: true
-  queueURL: https://sqs.us-east-1.amazonaws.com/762103020993/solidarytech-aiops-alerts
+  queueURL: https://sqs.us-east-1.amazonaws.com/284460774452/solidarytech-aiops-alerts
 
 # Medido: 61 MiB numa análise comum, e 116 MiB com a maior resposta que o serviço aceita (10 MB).
 resources:
@@ -25,7 +25,7 @@ resources:
 
 configMapData:
   AWS_REGION: us-east-1
-  AWS_SQS_URL: https://sqs.us-east-1.amazonaws.com/762103020993/solidarytech-aiops-alerts
+  AWS_SQS_URL: https://sqs.us-east-1.amazonaws.com/284460774452/solidarytech-aiops-alerts
   AWS_DYNAMODB_TABLE: SolidaryTechAIOps
   THANOS_URL: http://thanos-query.observability:10902
   LOKI_URL: http://loki.observability:3100
@@ -66,7 +66,7 @@ externalSecret:
 
 serviceAccount:
   annotations:
-    eks.amazonaws.com/role-arn: arn:aws:iam::762103020993:role/role-eks-solidarytech-aiops-service
+    eks.amazonaws.com/role-arn: arn:aws:iam::284460774452:role/role-eks-solidarytech-aiops-service
 
 # Só listar, e só onde estão os serviços: Secret fica de fora (ADR 0098).
 rbac:

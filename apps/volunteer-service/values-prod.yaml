@@ -1,5 +1,5 @@
 image:
-  repository: 762103020993.dkr.ecr.us-east-1.amazonaws.com/solidarytech/volunteer-service
+  repository: 284460774452.dkr.ecr.us-east-1.amazonaws.com/solidarytech/volunteer-service
   tag: 30d46421e37f25bae590942b029eb548a74dd9f6
 
 service:
@@ -33,7 +33,7 @@ configMapData:
 
 serviceAccount:
   annotations:
-    eks.amazonaws.com/role-arn: arn:aws:iam::762103020993:role/role-eks-solidarytech-volunteer-service
+    eks.amazonaws.com/role-arn: arn:aws:iam::284460774452:role/role-eks-solidarytech-volunteer-service
 
 # Só o cadastro sai pelo ALB: Exact deixa de fora /volunteers/{ngo_id}, que lista nome e e-mail sem login.
 ingress:

@@ -76,7 +76,7 @@ ingress:
   paths: []
   pathType: Prefix
   # Prefix list dos IPs liberados, criada no foundation; os IPs nunca entram no Git.
-  allowlistPrefixList: pl-0291706d105e28caa
+  allowlistPrefixList: pl-0411af22fbb8f199e
 
 podAnnotations: {}
 podLabels: {}
