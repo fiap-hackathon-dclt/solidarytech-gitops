@@ -1,5 +1,4 @@
 {{- if .Values.rollout.enabled }}
-{{- $teste := printf "%s-teste" .Release.Name }}
 apiVersion: argoproj.io/v1alpha1
 kind: Rollout
 metadata:
@@ -14,7 +13,7 @@ metadata:
     {{- include "solidarytech-base.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.replicaCount }}
-  # O prazo para a cópia de teste ficar pronta: passou disso, a versão é barrada.
+  # Passou disso sem os pods novos ficarem prontos, o deploy aparece como Degraded. Os usuários seguem na antiga.
   progressDeadlineSeconds: 180
   selector:
     matchLabels:
@@ -30,33 +29,23 @@ spec:
           ingress: {{ .Release.Name }}
           rootService: {{ .Release.Name }}
           servicePort: {{ .Values.service.port }}
+      # Os pods da versão nova levam o rótulo green. O Service -green só acha eles.
+      canaryMetadata:
+        labels:
+          cor: green
+      stableMetadata:
+        labels:
+          cor: blue
+      # Barrada, a versão nova fica de pé por 10 min, sem usuário, para dar tempo de olhar.
+      abortScaleDownDelaySeconds: 600
       steps:
-        # 1. Uma cópia da versão nova, sem usuário, passa pelo k6. Reprovou, para aqui.
-        - experiment:
-            templates:
-              - name: teste
-                specRef: canary
-                # Sem nome fixo: com um segundo deploy durante o teste, a cópia dele não conseguiria nascer.
-                service: {}
-                metadata:
-                  labels:
-                    # Outro app, senão os Services de produção mandariam pedido para a cópia.
-                    app: {{ $teste }}
-                    ambiente: teste
-                    telemetria: {{ .Values.otel.namespace }}-teste
-            analyses:
-              - name: k6
-                templateName: {{ $teste }}
-                requiredForCompletion: true
-                args:
-                  - name: url
-                    value: {{ printf "http://{{templates.teste.replicaset.name}}:%v" .Values.service.targetPort | quote }}
-        # 2. A versão nova sobe inteira, ainda sem usuário.
+        # 1. A versão nova sobe inteira, ainda sem usuário.
         - setCanaryScale:
             weight: 100
-        # O ALB precisa aprovar os pods novos antes de eles receberem usuários.
-        - pause:
-            duration: 1m
+        # 2. O k6 testa os pods dela. Reprovou, para aqui. É também o tempo que o ALB leva para aprová-los.
+        - analysis:
+            templates:
+              - templateName: {{ .Release.Name }}-teste
         # 3. A chave vira.
         - setWeight: 100
         # 4. O Prometheus confere a versão nova, já com os usuários. Reprovou, eles voltam para a antiga, que segue de pé.

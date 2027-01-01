@@ -23,8 +23,6 @@ metadata:
   labels:
     {{- include "solidarytech-base.labels" . | nindent 4 }}
 spec:
-  args:
-    - name: url
   metrics:
     - name: k6
       # O k6 sai com erro quando um limite estoura, e o Job que falha barra a versão.
@@ -55,7 +53,7 @@ spec:
                     args: ["run", "--quiet", "/scripts/teste.js"]
                     env:
                       - name: BASE_URL
-                        value: {{ "{{args.url}}" | quote }}
+                        value: {{ printf "http://%s-green:%v" .Release.Name .Values.service.port | quote }}
                     resources:
                       {{- toYaml .Values.rollout.teste.resources | nindent 22 }}
                     securityContext:
