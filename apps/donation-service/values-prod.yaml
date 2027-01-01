@@ -2,7 +2,7 @@
 replicaCount: 2
 
 image:
-  repository: 762103020993.dkr.ecr.us-east-1.amazonaws.com/solidarytech/donation-service
+  repository: 284460774452.dkr.ecr.us-east-1.amazonaws.com/solidarytech/donation-service
   tag: 3ad41d8b81804a9de86f43bad6625a0fe8229f05
 
 service:
@@ -23,7 +23,7 @@ otel:
 configMapData:
   PORT: "8082"
   AWS_REGION: us-east-1
-  AWS_SQS_URL: https://sqs.us-east-1.amazonaws.com/762103020993/solidarytech-donations
+  AWS_SQS_URL: https://sqs.us-east-1.amazonaws.com/284460774452/solidarytech-donations
 
 externalSecret:
   enabled: true
@@ -36,7 +36,7 @@ externalSecret:
 
 serviceAccount:
   annotations:
-    eks.amazonaws.com/role-arn: arn:aws:iam::762103020993:role/role-eks-solidarytech-donation-service
+    eks.amazonaws.com/role-arn: arn:aws:iam::284460774452:role/role-eks-solidarytech-donation-service
 
 # Fonte: donation-service/db/init.sql.
 migration:

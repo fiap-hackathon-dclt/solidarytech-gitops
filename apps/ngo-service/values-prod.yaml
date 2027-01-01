@@ -1,5 +1,5 @@
 image:
-  repository: 762103020993.dkr.ecr.us-east-1.amazonaws.com/solidarytech/ngo-service
+  repository: 284460774452.dkr.ecr.us-east-1.amazonaws.com/solidarytech/ngo-service
   tag: c526a70d496408ac6199dd6a3fd96485ed2d4e72
 
 service:
